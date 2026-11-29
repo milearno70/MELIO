@@ -589,6 +589,39 @@ public sealed class LibraryService(
         return new LibraryFileResponse(stream, material.OriginalFileName, material.ContentType);
     }
 
+    public async Task<LibraryFileResponse?> GetPreviewFileAsync(
+        Guid userId,
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var material = await dbContext.LibraryMaterials
+            .SingleOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
+        if (material?.StoredFileName is null ||
+            material.OriginalFileName is null ||
+            material.ContentType is null)
+        {
+            return null;
+        }
+
+        var stream = fileStorage.OpenRead(userId, material.StoredFileName);
+        material.LastOpenedAt = DateTimeOffset.UtcNow;
+        var saved = false;
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            saved = true;
+        }
+        finally
+        {
+            if (!saved)
+            {
+                await stream.DisposeAsync();
+            }
+        }
+
+        return new LibraryFileResponse(stream, material.OriginalFileName, material.ContentType);
+    }
+
     public async Task<IReadOnlyList<LibraryCollectionResponse>> GetCollectionsAsync(
         Guid userId,
         CancellationToken cancellationToken)
@@ -939,7 +972,8 @@ public sealed class LibraryService(
             material.CoverType,
             material.CoverTemplateId,
             material.LastReadPage,
-            material.TotalPages)).ToArray();
+            material.TotalPages,
+            material.LastOpenedAt)).ToArray();
     }
 
     private static LibraryReaderAnnotationResponse MapReaderAnnotation(LibraryReaderAnnotation annotation) =>

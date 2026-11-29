@@ -192,7 +192,8 @@ public sealed record LibraryMaterialResponse(
     LibraryCoverType CoverType,
     string? CoverTemplateId,
     int? LastReadPage,
-    int? TotalPages);
+    int? TotalPages,
+    DateTimeOffset? LastOpenedAt);
 
 /// <summary>A saved reader annotation belonging to one library material.</summary>
 public sealed record LibraryReaderAnnotationResponse(

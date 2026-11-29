@@ -441,7 +441,7 @@ public sealed class LibraryController(ILibraryService libraryService) : Controll
 
     [HttpGet("materials/{id:guid}/content")]
     [EndpointSummary("Open a library material")]
-    [EndpointDescription("Streams safe preview types inline; Office documents are forced to download.")]
+    [EndpointDescription("Streams safe preview types inline, forces Office documents to download, and records when the owned material was opened.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetContent(Guid id, CancellationToken cancellationToken)
@@ -451,7 +451,7 @@ public sealed class LibraryController(ILibraryService libraryService) : Controll
             return Unauthorized();
         }
 
-        var file = await libraryService.GetFileAsync(userId, id, cancellationToken);
+        var file = await libraryService.GetPreviewFileAsync(userId, id, cancellationToken);
         if (file is null)
         {
             return NotFound();

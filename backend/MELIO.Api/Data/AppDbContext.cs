@@ -88,6 +88,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         material.Property(entity => entity.CoverContentType).HasMaxLength(128);
         material.Property(entity => entity.LastReadPage);
         material.Property(entity => entity.TotalPages);
+        material.Property(entity => entity.LastOpenedAt);
         material.Property(entity => entity.LegacyId).HasMaxLength(100);
         material.Property(entity => entity.CreatedAt).IsRequired();
         material.Property(entity => entity.UpdatedAt).IsRequired();

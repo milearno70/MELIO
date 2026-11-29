@@ -23,6 +23,7 @@ public sealed class LibraryMaterial
     public string? CoverContentType { get; set; }
     public int? LastReadPage { get; set; }
     public int? TotalPages { get; set; }
+    public DateTimeOffset? LastOpenedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }

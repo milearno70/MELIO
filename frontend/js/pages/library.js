@@ -216,6 +216,11 @@ function initializeLibrary(root, currentUser) {
   const errorMessage = page.querySelector("[data-library-error-message]");
   const feedback = page.querySelector("[data-library-feedback]");
   const legacyBanner = page.querySelector("[data-legacy-banner]");
+  const readingDashboard = page.querySelector("[data-reading-dashboard]");
+  const recentMaterials = page.querySelector("[data-dashboard-recently-opened]");
+  const recentEmptyState = page.querySelector("[data-dashboard-recent-empty]");
+  const continueMaterials = page.querySelector("[data-dashboard-continue-reading]");
+  const continueEmptyState = page.querySelector("[data-dashboard-continue-empty]");
   const editorDialog = page.querySelector("[data-editor-dialog]");
   const detailsDialog = page.querySelector("[data-details-dialog]");
   const bookForm = page.querySelector("[data-book-form]");
@@ -480,6 +485,92 @@ function initializeLibrary(root, currentUser) {
       String(materials.filter((material) => material.status === "Completed").length);
   }
 
+  function renderDashboardItem(material, isRecent) {
+    const item = document.createElement("article");
+    item.className = "reading-dashboard__item";
+
+    const mark = document.createElement("span");
+    mark.className = "reading-dashboard__item-mark";
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = material.contentType === "application/pdf" ? "▤" : "✎";
+
+    const details = document.createElement("div");
+    details.className = "reading-dashboard__item-details";
+    const title = document.createElement("strong");
+    title.className = "reading-dashboard__item-title";
+    title.textContent = material.title;
+    const subtitle = document.createElement("span");
+    subtitle.className = "reading-dashboard__item-subtitle";
+    subtitle.textContent = `${material.category} · ${formatStatus(material.status)}`;
+    details.append(title, subtitle);
+
+    const action = document.createElement("button");
+    action.type = "button";
+    action.className = "btn btn-soft btn-small reading-dashboard__item-action";
+    const canPreview = Boolean(material.hasFile && getReaderContentKind(material));
+    action.textContent = canPreview ? (isRecent ? "Open" : "Continue") : "Details";
+    action.setAttribute("aria-label", `${canPreview ? "Open" : "View details for"} ${material.title}`);
+    action.addEventListener("click", () => {
+      if (canPreview) {
+        void openMaterialReader(material);
+      } else {
+        openDetails(material.id);
+      }
+    });
+
+    item.append(mark, details, action);
+    if (material.status === "Reading" || material.progressPercent > 0) {
+      const progress = document.createElement("div");
+      progress.className = "reading-dashboard__item-progress";
+      const track = makeProgressTrack(material);
+      const percent = document.createElement("span");
+      percent.textContent = `${material.progressPercent}%`;
+      progress.append(track, percent);
+      item.append(progress);
+    }
+
+    if (isRecent) {
+      const openedAt = document.createElement("time");
+      openedAt.className = "reading-dashboard__item-date";
+      openedAt.dateTime = material.lastOpenedAt;
+      openedAt.textContent = `Opened ${formatDate(material.lastOpenedAt)}`;
+      item.append(openedAt);
+    }
+
+    return item;
+  }
+
+  function renderReadingDashboard() {
+    const inProgress = materials.filter((material) => material.status === "Reading");
+    const averageProgress = inProgress.length
+      ? Math.round(inProgress.reduce((sum, material) => sum + material.progressPercent, 0) / inProgress.length)
+      : 0;
+    page.querySelector("[data-dashboard-total]").textContent = String(materials.length);
+    page.querySelector("[data-dashboard-completed]").textContent =
+      String(materials.filter((material) => material.status === "Completed").length);
+    page.querySelector("[data-dashboard-favorites]").textContent =
+      String(materials.filter((material) => material.isFavorite).length);
+    page.querySelector("[data-dashboard-progress]").textContent = `${averageProgress}%`;
+    page.querySelector("[data-dashboard-progress-note]").textContent = inProgress.length
+      ? `Across ${inProgress.length} ${inProgress.length === 1 ? "material" : "materials"} in progress`
+      : "No materials in progress";
+
+    const recentlyOpened = materials
+      .filter((material) => Number.isFinite(Date.parse(material.lastOpenedAt)))
+      .sort((first, second) => Date.parse(second.lastOpenedAt) - Date.parse(first.lastOpenedAt))
+      .slice(0, 4);
+    recentMaterials.replaceChildren(...recentlyOpened.map((material) => renderDashboardItem(material, true)));
+    recentEmptyState.hidden = recentlyOpened.length > 0;
+
+    const continueReading = [...inProgress]
+      .sort((first, second) =>
+        (Date.parse(second.lastOpenedAt) || Date.parse(second.updatedAt) || 0) -
+        (Date.parse(first.lastOpenedAt) || Date.parse(first.updatedAt) || 0))
+      .slice(0, 4);
+    continueMaterials.replaceChildren(...continueReading.map((material) => renderDashboardItem(material, false)));
+    continueEmptyState.hidden = continueReading.length > 0;
+  }
+
   function renderCollectionOptions() {
     const noCollection = document.createElement("option");
     noCollection.value = "";
@@ -663,6 +754,7 @@ function initializeLibrary(root, currentUser) {
     const hasNoResults = isReady && materials.length > 0 && results.length === 0;
 
     page.setAttribute("aria-busy", String(isLoading));
+    readingDashboard.hidden = !isReady;
     loadingState.hidden = !isLoading;
     errorState.hidden = !hasError;
     errorMessage.textContent = loadError;
@@ -679,6 +771,7 @@ function initializeLibrary(root, currentUser) {
       button.setAttribute("aria-pressed", String(button.dataset.filter === activeFilter));
     }
     renderStats();
+    if (isReady) renderReadingDashboard();
   }
 
   function openEditor(material = null) {
@@ -1408,6 +1501,10 @@ function initializeLibrary(root, currentUser) {
           readerDownloadOnly.hidden = false;
           setReaderStatus("This file is download-only.");
         }
+      }
+      if (generation === readerGeneration) {
+        material.lastOpenedAt = new Date().toISOString();
+        renderReadingDashboard();
       }
     } catch (error) {
       if (generation !== readerGeneration) return;

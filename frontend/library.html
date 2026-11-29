@@ -41,6 +41,66 @@
         </button>
       </header>
 
+      <section class="reading-dashboard" data-reading-dashboard aria-labelledby="reading-dashboard-title" hidden>
+        <div class="reading-dashboard__heading">
+          <div>
+            <p class="page-heading__eyebrow">A little progress, every day</p>
+            <h2 id="reading-dashboard-title">Your reading nook</h2>
+          </div>
+          <p>Pick up where you left off, or celebrate how far you have come.</p>
+        </div>
+        <div class="reading-dashboard__stats" aria-label="Reading statistics">
+          <article class="reading-dashboard__stat reading-dashboard__stat--total">
+            <span>On your shelf</span>
+            <strong data-dashboard-total>0</strong>
+            <span>materials</span>
+          </article>
+          <article class="reading-dashboard__stat reading-dashboard__stat--completed">
+            <span>Finished</span>
+            <strong data-dashboard-completed>0</strong>
+            <span>completed materials</span>
+          </article>
+          <article class="reading-dashboard__stat reading-dashboard__stat--favorites">
+            <span>Little favorites</span>
+            <strong data-dashboard-favorites>0</strong>
+            <span>saved for later</span>
+          </article>
+          <article class="reading-dashboard__stat reading-dashboard__stat--progress">
+            <span>Reading progress</span>
+            <strong data-dashboard-progress>0%</strong>
+            <span data-dashboard-progress-note>No materials in progress</span>
+          </article>
+        </div>
+        <div class="reading-dashboard__sections">
+          <section class="reading-dashboard__section" aria-labelledby="recently-opened-title">
+            <div class="reading-dashboard__section-heading">
+              <div>
+                <p class="page-heading__eyebrow">Your recent pages</p>
+                <h3 id="recently-opened-title">Recently opened</h3>
+              </div>
+              <span class="reading-dashboard__flower" aria-hidden="true">✿</span>
+            </div>
+            <div class="reading-dashboard__items" data-dashboard-recently-opened></div>
+            <p class="reading-dashboard__empty" data-dashboard-recent-empty hidden>
+              Nothing opened just yet. Open a file from your shelf and it will find a place here.
+            </p>
+          </section>
+          <section class="reading-dashboard__section" aria-labelledby="continue-reading-title">
+            <div class="reading-dashboard__section-heading">
+              <div>
+                <p class="page-heading__eyebrow">One page at a time</p>
+                <h3 id="continue-reading-title">Continue reading</h3>
+              </div>
+              <span class="reading-dashboard__flower" aria-hidden="true">☼</span>
+            </div>
+            <div class="reading-dashboard__items" data-dashboard-continue-reading></div>
+            <p class="reading-dashboard__empty" data-dashboard-continue-empty hidden>
+              Mark a material as Reading to keep your current studies close by.
+            </p>
+          </section>
+        </div>
+      </section>
+
       <div class="library-toolbar" role="search" aria-label="Search your library">
         <label class="library-search">
           <span class="visually-hidden">Search titles and tags</span>

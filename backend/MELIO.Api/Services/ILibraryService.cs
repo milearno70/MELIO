@@ -89,6 +89,7 @@ public interface ILibraryService
 
     Task<bool> DeleteMaterialAsync(Guid userId, Guid id, CancellationToken cancellationToken);
     Task<LibraryFileResponse?> GetFileAsync(Guid userId, Guid id, CancellationToken cancellationToken);
+    Task<LibraryFileResponse?> GetPreviewFileAsync(Guid userId, Guid id, CancellationToken cancellationToken);
     Task<LibraryFileResponse?> GetCoverFileAsync(Guid userId, Guid id, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<LibraryCollectionResponse>> GetCollectionsAsync(

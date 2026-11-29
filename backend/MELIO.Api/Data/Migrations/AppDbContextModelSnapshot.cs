@@ -110,6 +110,9 @@ namespace MELIO.Api.Data.Migrations
                     b.Property<bool>("IsFavorite")
                         .HasColumnType("bit");
 
+                    b.Property<DateTimeOffset?>("LastOpenedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<int?>("LastReadPage")
                         .HasColumnType("int");
 
