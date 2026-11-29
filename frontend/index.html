@@ -45,43 +45,61 @@
         <section class="dashboard-card dashboard-card--buddy" aria-labelledby="buddy-title">
           <header class="dashboard-card__heading">
             <h2 id="buddy-title">Your study buddy</h2>
-            <a class="dashboard-card__link" href="pet.html">Visit pet <span aria-hidden="true">→</span></a>
+            <a class="dashboard-card__link" href="pet.html" data-buddy-visit hidden>
+              Visit pet <span aria-hidden="true">→</span>
+            </a>
           </header>
-          <div class="buddy-content">
-            <div class="buddy-avatar">
-              <img src="assets/images/pet/pet1.png" alt="Your pixel-art study buddy"
-                onerror="this.onerror=null; this.src='assets/images/pet/dashboard%20pet.png'">
+          <div class="buddy-content buddy-content--onboarding" data-buddy-invite>
+            <div class="buddy-onboarding">
+              <p>Would you like to have a study buddy?</p>
+              <div class="buddy-onboarding__actions">
+                <button class="btn btn-primary btn-small" type="button" data-buddy-adopt>
+                  Yes, adopt a pet
+                </button>
+                <button class="btn btn-secondary btn-small" type="button" data-buddy-later>
+                  Maybe later
+                </button>
+              </div>
+              <p class="buddy-onboarding__error" data-buddy-error role="alert" hidden></p>
             </div>
+          </div>
+          <div class="buddy-content buddy-content--onboarding" data-buddy-deferred hidden>
+            <div class="buddy-onboarding">
+              <p>No study buddy yet. Your little corner is ready whenever you are.</p>
+              <button class="btn btn-primary btn-small" type="button" data-buddy-adopt>
+                Adopt a pet
+              </button>
+            </div>
+          </div>
+          <div class="buddy-content" data-buddy-adopted hidden>
+            <div class="buddy-avatar" data-buddy-avatar role="img" aria-label="Your study buddy"></div>
             <div class="buddy-details">
-              <h3>Mochi</h3>
-              <p class="buddy-level">Level 1 · Happy &amp; content</p>
+              <h3 data-buddy-name></h3>
+              <p class="buddy-level" data-buddy-level></p>
 
               <div class="buddy-stat">
                 <span>Happiness</span>
-                <span class="buddy-stat__value">100/100</span>
-                <div class="progress-track" role="progressbar" aria-label="Mochi happiness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-                  <span style="--progress: 100%; --progress-color: #f29db9"></span>
+                <span class="buddy-stat__value" data-buddy-happiness-value></span>
+                <div class="progress-track" data-buddy-happiness role="progressbar"
+                  aria-label="Pet happiness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <span style="--progress-color: #f29db9"></span>
                 </div>
               </div>
               <div class="buddy-stat">
                 <span>Energy</span>
-                <span class="buddy-stat__value">86/100</span>
-                <div class="progress-track" role="progressbar" aria-label="Mochi energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="86">
-                  <span style="--progress: 86%; --progress-color: #8fd2ac"></span>
+                <span class="buddy-stat__value" data-buddy-energy-value></span>
+                <div class="progress-track" data-buddy-energy role="progressbar"
+                  aria-label="Pet energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <span style="--progress-color: #8fd2ac"></span>
                 </div>
               </div>
               <div class="buddy-stat">
-                <span>XP to level 2</span>
-                <span class="buddy-stat__value">20/100</span>
-                <div class="progress-track" role="progressbar" aria-label="Experience to level 2" aria-valuemin="0" aria-valuemax="100" aria-valuenow="20">
-                  <span style="--progress: 20%; --progress-color: #f2c64f"></span>
+                <span data-buddy-xp-label></span>
+                <span class="buddy-stat__value" data-buddy-xp-value></span>
+                <div class="progress-track" data-buddy-xp role="progressbar"
+                  aria-label="Experience progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <span style="--progress-color: #f2c64f"></span>
                 </div>
-              </div>
-
-              <div class="buddy-actions" aria-label="Study buddy actions">
-                <span class="btn btn-small">Feed</span>
-                <span class="btn btn-small">Play</span>
-                <span class="btn btn-small">Nap</span>
               </div>
             </div>
           </div>
@@ -92,18 +110,24 @@
             <h2 id="today-title">Today’s page</h2>
             <span class="paper-label dashboard-card__stamp" aria-hidden="true">Today</span>
           </header>
-          <div class="goal-ring" role="img" aria-label="Daily goal progress: 0 percent">
+          <div class="goal-ring" data-daily-goal-ring role="img" aria-label="Loading daily goal progress">
             <div class="goal-ring__copy">
-              <strong>0%</strong>
+              <strong data-daily-goal-percent>—</strong>
               <span>of goal</span>
             </div>
           </div>
           <div class="metric-grid">
-            <div class="metric-tile"><span>Studied</span><strong>0h 0m</strong></div>
-            <div class="metric-tile"><span>Sessions</span><strong>0</strong></div>
-            <div class="metric-tile"><span>Daily goal</span><strong>2h</strong></div>
+            <div class="metric-tile"><span>Studied</span><strong data-today-study-time>—</strong></div>
+            <div class="metric-tile"><span>Sessions</span><strong data-today-session-count>—</strong></div>
+            <div class="metric-tile"><span>Daily goal</span><strong data-daily-study-goal>—</strong></div>
             <div class="metric-tile"><span>Tasks done</span><strong data-task-progress>0/0</strong></div>
           </div>
+          <p class="dashboard-footnote study-summary-status" data-study-summary-status role="status">Loading your study stats…</p>
+          <p class="dashboard-footnote study-summary-error" data-study-summary-error role="alert" hidden>
+            <span data-study-summary-error-message></span>
+            <button type="button" class="study-summary-retry" data-study-summary-retry>Try again</button>
+          </p>
+          <p class="dashboard-footnote study-sync-status" data-study-sync-status role="status" hidden></p>
         </section>
 
         <section class="dashboard-card dashboard-card--pomodoro" aria-labelledby="pomodoro-title">
@@ -188,7 +212,7 @@
           <p class="wins-points">5 <span class="text-soft" style="font: 600 0.9rem var(--font-body)">points</span></p>
           <ul class="win-list">
             <li>Start your first session today</li>
-            <li>120 min to your daily goal</li>
+            <li data-daily-goal-remaining>Loading your daily goal…</li>
           </ul>
         </section>
 
@@ -197,28 +221,16 @@
             <h2 id="week-title">This week</h2>
             <a class="dashboard-card__link" href="tracking.html">Study tracking <span aria-hidden="true">→</span></a>
           </header>
-          <div class="week-chart" role="img" aria-label="Study time by day, Monday through Sunday">
-            <div class="week-chart__day"><span class="week-chart__bar" style="--bar-height: 3.8rem; --bar-color: #89c9e2"></span><span>Mon</span></div>
-            <div class="week-chart__day"><span class="week-chart__bar" style="--bar-color: var(--color-primary)"></span><span>Tue</span></div>
-            <div class="week-chart__day"><span class="week-chart__bar" style="--bar-color: #91d3ae"></span><span>Wed</span></div>
-            <div class="week-chart__day"><span class="week-chart__bar" style="--bar-color: #f29db9"></span><span>Thu</span></div>
-            <div class="week-chart__day"><span class="week-chart__bar" style="--bar-color: #b8a4e8"></span><span>Fri</span></div>
-            <div class="week-chart__day"><span class="week-chart__bar" style="--bar-color: #f1c74a"></span><span>Sat</span></div>
-            <div class="week-chart__day"><span class="week-chart__bar" style="--bar-color: #89c9e2"></span><span>Sun</span></div>
-          </div>
-          <p class="dashboard-footnote">Sample data — your real study minutes will appear here.</p>
+          <div class="week-chart" data-week-chart role="img" aria-label="Your focused study time for the last seven days"></div>
+          <p class="dashboard-footnote" data-week-chart-empty hidden>No focus time recorded this week yet.</p>
         </section>
 
         <section class="dashboard-card dashboard-card--subjects" aria-labelledby="subjects-title">
           <header class="dashboard-card__heading">
             <h2 id="subjects-title">Subjects</h2>
           </header>
-          <ul class="subject-list">
-            <li class="subject-item"><span>Programming</span><span>60%</span><div class="progress-track"><span style="--progress: 60%; --progress-color: #91d3ae"></span></div></li>
-            <li class="subject-item"><span>Web Design</span><span>40%</span><div class="progress-track"><span style="--progress: 40%; --progress-color: #f29db9"></span></div></li>
-            <li class="subject-item"><span>English (IELTS)</span><span>25%</span><div class="progress-track"><span style="--progress: 25%; --progress-color: #89c9e2"></span></div></li>
-            <li class="subject-item"><span>UI/UX Basics</span><span>15%</span><div class="progress-track"><span style="--progress: 15%; --progress-color: #b8a4e8"></span></div></li>
-          </ul>
+          <ul class="subject-list" data-study-subject-list></ul>
+          <p class="dashboard-footnote" data-study-subject-empty hidden>No subject focus time recorded this week.</p>
         </section>
 
         <section class="dashboard-card dashboard-card--upcoming" aria-labelledby="upcoming-title">

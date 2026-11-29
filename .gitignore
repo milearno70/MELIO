@@ -13,6 +13,7 @@ obj/
 *.user
 *.suo
 *.userprefs
+backend/MELIO.Api/App_Data/LibraryFiles/
 
 # ===== Visual Studio / VS Code =====
 .vs/

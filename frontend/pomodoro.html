@@ -56,16 +56,48 @@
             </div>
           </div>
 
-          <label class="timer-subject">
-            <span>Today I’m studying</span>
-            <select class="form-select" data-subject>
-              <option>Programming</option>
-              <option>Mathematics</option>
-              <option>English</option>
-              <option>Database Systems</option>
-              <option>Computer Networks</option>
-            </select>
-          </label>
+          <section class="pomodoro-buddy" data-study-buddy hidden aria-label="Your study buddy">
+            <div class="pomodoro-buddy__avatar-stage" data-buddy-stage data-mood="ready">
+              <div class="pet-avatar" data-buddy-avatar role="img" aria-label="Study buddy"></div>
+            </div>
+            <div class="pomodoro-buddy__copy">
+              <span class="paper-label">Studying together</span>
+              <strong data-buddy-name></strong>
+              <p data-buddy-status role="status" aria-live="polite"></p>
+            </div>
+          </section>
+          <div class="pomodoro-buddy-empty" data-buddy-empty hidden>
+            <span>Your study buddy can keep you company.</span>
+            <a class="btn btn-soft btn-small" href="pet.html">Adopt a pet</a>
+          </div>
+
+          <div class="timer-context">
+            <label class="timer-subject">
+              <span>Today I’m studying</span>
+              <select class="form-select" data-subject>
+                <option>Programming</option>
+                <option>Mathematics</option>
+                <option>English</option>
+                <option>Database Systems</option>
+                <option>Computer Networks</option>
+              </select>
+            </label>
+            <label class="timer-subject">
+              <span>Link a task (optional)</span>
+              <select class="form-select" data-task-select>
+                <option value="">No task linked</option>
+              </select>
+            </label>
+            <p class="task-select-status" data-task-select-status role="status" hidden></p>
+            <label class="timer-note">
+              <span>Focus notes (optional)</span>
+              <textarea class="form-input" data-focus-notes maxlength="2000" rows="2"></textarea>
+            </label>
+            <label class="timer-note">
+              <span>Distraction notes (optional)</span>
+              <textarea class="form-input" data-distraction-notes maxlength="2000" rows="2"></textarea>
+            </label>
+          </div>
 
           <div class="timer-controls" aria-label="Timer controls">
             <button class="btn btn-primary" type="button" data-start>
@@ -73,13 +105,19 @@
             </button>
             <button class="btn btn-secondary" type="button" data-pause disabled>Pause</button>
             <button class="btn btn-soft" type="button" data-reset>Reset</button>
+            <button class="btn btn-soft" type="button" data-skip>Skip</button>
           </div>
 
           <p class="timer-status" data-timer-status role="status" aria-live="polite">Ready when you are.</p>
           <div class="cycle-progress" aria-live="polite">
             <span class="cycle-progress__stars" aria-hidden="true">✦ ✧ ✦ ✧</span>
-            <strong data-cycle-count>0 / 4</strong>
+            <strong><span data-cycle-count>0</span> / <span data-cycle-interval>4</span></strong>
             <span>focus sessions until a long break</span>
+          </div>
+          <div class="timer-utilities">
+            <button class="btn btn-secondary btn-small" type="button" data-fullscreen aria-pressed="false">
+              Enter fullscreen
+            </button>
           </div>
         </section>
 
@@ -93,6 +131,15 @@
               <span class="section-heading__tape" aria-hidden="true"></span>
             </header>
             <form class="timer-settings__form" data-settings-form>
+              <label class="form-group timer-settings__preset">
+                <span class="form-label">Preset</span>
+                <select class="form-select" name="preset" data-preset>
+                  <option value="custom">Custom</option>
+                  <option value="classic">Classic · 25 / 5 / 15</option>
+                  <option value="deepFocus">Deep Focus · 50 / 10 / 20</option>
+                  <option value="shortStudy">Short Study · 15 / 3 / 10</option>
+                </select>
+              </label>
               <label class="form-group">
                 <span class="form-label">Focus (minutes)</span>
                 <input class="form-input" type="number" name="focus" min="1" max="180" required value="25">
@@ -109,8 +156,39 @@
                 <span class="form-label">Long break every</span>
                 <input class="form-input" type="number" name="longBreakEvery" min="2" max="10" required value="4">
               </label>
+              <div class="timer-settings__toggles">
+                <label class="timer-setting-toggle">
+                  <input type="checkbox" name="autoStartFocus" data-auto-start-focus>
+                  <span>Auto-start focus</span>
+                </label>
+                <label class="timer-setting-toggle">
+                  <input type="checkbox" name="autoStartBreaks" data-auto-start-breaks>
+                  <span>Auto-start breaks</span>
+                </label>
+                <label class="timer-setting-toggle">
+                  <input type="checkbox" name="soundEnabled" data-sound-enabled checked>
+                  <span>Completion sound</span>
+                </label>
+                <label class="timer-setting-toggle">
+                  <input type="checkbox" name="notificationsEnabled" data-notifications-enabled>
+                  <span>Browser notifications</span>
+                </label>
+              </div>
+              <label class="timer-settings__volume" for="timer-volume">
+                <span class="form-label">Sound volume</span>
+                <input id="timer-volume" type="range" min="0" max="100" step="1" value="35" data-sound-volume>
+                <output data-sound-volume-value for="timer-volume">35%</output>
+              </label>
               <button class="btn btn-secondary btn-small" type="submit">Save rhythm</button>
               <p class="settings-feedback" data-settings-feedback role="status" aria-live="polite"></p>
+              <div class="notification-controls">
+                <button class="btn btn-soft btn-small" type="button" data-request-notifications>
+                  Enable browser notifications
+                </button>
+                <p class="notification-feedback" data-notification-feedback role="status" aria-live="polite">
+                  Notifications are off.
+                </p>
+              </div>
             </form>
           </section>
 
@@ -123,7 +201,60 @@
               <span class="recent-sessions__flower" aria-hidden="true">✿</span>
             </header>
             <ul class="session-list" data-session-list></ul>
+            <p class="session-sync-status" data-session-sync-status role="status" aria-live="polite" hidden></p>
             <p class="empty-sessions" data-empty-sessions hidden>No finished focus sessions yet. Your first one will land here.</p>
+          </section>
+
+          <section class="music-player card" data-music-player aria-labelledby="music-player-title">
+            <header class="section-heading">
+              <div>
+                <p class="page-heading__eyebrow">A little background calm</p>
+                <h2 id="music-player-title">Music player</h2>
+              </div>
+              <span class="music-player__note" aria-hidden="true">♫</span>
+            </header>
+
+            <label class="form-group music-player__category">
+              <span class="form-label">Soundscape</span>
+              <select class="form-select" data-music-category>
+                <option value="lofi">Lo-fi</option>
+                <option value="piano">Piano</option>
+                <option value="classical">Classical</option>
+                <option value="rain">Rain</option>
+                <option value="cafe">Café</option>
+                <option value="fireplace">Fireplace</option>
+                <option value="forest">Forest</option>
+                <option value="whiteNoise">White Noise</option>
+              </select>
+            </label>
+
+            <div class="music-player__now-playing">
+              <span class="form-label">Now playing</span>
+              <strong data-music-track-title>No track selected</strong>
+            </div>
+
+            <ol class="music-player__playlist" data-music-playlist aria-label="Playlist"></ol>
+
+            <div class="music-player__controls" role="group" aria-label="Music controls">
+              <button class="btn btn-soft btn-small" type="button" data-music-previous aria-label="Previous track" disabled>
+                Previous
+              </button>
+              <button class="btn btn-primary btn-small" type="button" data-music-toggle aria-pressed="false">
+                Play
+              </button>
+              <button class="btn btn-soft btn-small" type="button" data-music-next aria-label="Next track" disabled>
+                Next
+              </button>
+            </div>
+
+            <label class="music-player__volume">
+              <span class="form-label">Music volume</span>
+              <input type="range" min="0" max="100" step="1" value="35" data-music-volume>
+              <output data-music-volume-value>35%</output>
+            </label>
+            <p class="music-player__status" data-music-status role="status" aria-live="polite">
+              Choose a soundscape to get started.
+            </p>
           </section>
         </aside>
       </div>

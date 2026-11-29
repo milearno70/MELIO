@@ -59,9 +59,10 @@ function errorMessage(body, status) {
 }
 
 export async function apiRequest(path, options = {}) {
-  const headers = new Headers(options.headers);
-  headers.set("Accept", "application/json");
-  if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
+  const { responseType, ...requestOptions } = options;
+  const headers = new Headers(requestOptions.headers);
+  headers.set("Accept", responseType === "blob" ? "*/*" : "application/json");
+  if (requestOptions.body && !(requestOptions.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -71,7 +72,7 @@ export async function apiRequest(path, options = {}) {
   let response;
   try {
     response = await fetch(`${APP_CONFIG.apiBaseUrl}${path}`, {
-      ...options,
+      ...requestOptions,
       headers
     });
   } catch (error) {
@@ -82,6 +83,8 @@ export async function apiRequest(path, options = {}) {
   if (response.status === 204) return null;
 
   const contentType = response.headers.get("content-type") || "";
+  if (responseType === "blob" && response.ok) return response.blob();
+
   const body = contentType.includes("json")
     ? await response.json()
     : await response.text();

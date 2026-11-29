@@ -7,4 +7,6 @@ public sealed class User
     public string Email { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
+    public int DailyStudyGoalMinutes { get; set; } = 120;
+    public bool LibraryCollectionsInitialized { get; set; }
 }

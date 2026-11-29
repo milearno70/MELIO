@@ -1,0 +1,163 @@
+@baseUrl = https://localhost:7259
+@authToken = replace-with-a-development-access-token
+
+### List this account's collections (also initializes its defaults once)
+GET {{baseUrl}}/api/library/collections
+Accept: application/json
+Authorization: Bearer {{authToken}}
+
+### Create a collection
+# @name createCollection
+POST {{baseUrl}}/api/library/collections
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "name": "Reading notes"
+}
+
+###
+
+@collectionId = {{createCollection.response.body.id}}
+
+### Read the collection
+GET {{baseUrl}}/api/library/collections/{{collectionId}}
+Accept: application/json
+Authorization: Bearer {{authToken}}
+
+### Upload an allowed file; replace the local path before sending
+# @name uploadMaterial
+POST {{baseUrl}}/api/library/materials
+Content-Type: multipart/form-data; boundary=LibraryBoundary
+Authorization: Bearer {{authToken}}
+
+--LibraryBoundary
+Content-Disposition: form-data; name="Title"
+
+Example material
+--LibraryBoundary
+Content-Disposition: form-data; name="Description"
+
+Replace this sample with a real description before sending.
+--LibraryBoundary
+Content-Disposition: form-data; name="Category"
+
+Programming
+--LibraryBoundary
+Content-Disposition: form-data; name="Status"
+
+ToRead
+--LibraryBoundary
+Content-Disposition: form-data; name="CollectionId"
+
+{{collectionId}}
+--LibraryBoundary
+Content-Disposition: form-data; name="Tags"
+
+replace-with-a-real-tag
+--LibraryBoundary
+Content-Disposition: form-data; name="File"; filename="material.pdf"
+Content-Type: application/pdf
+
+< C:\path\to\allowed-material.pdf
+--LibraryBoundary--
+
+###
+
+@materialId = {{uploadMaterial.response.body.id}}
+
+### List this account's materials
+GET {{baseUrl}}/api/library/materials?status=ToRead
+Accept: application/json
+Authorization: Bearer {{authToken}}
+
+### Read material metadata
+GET {{baseUrl}}/api/library/materials/{{materialId}}
+Accept: application/json
+Authorization: Bearer {{authToken}}
+
+### Search this account's materials by title or tag
+GET {{baseUrl}}/api/library/materials?search=Example&tag=replace-with-a-real-tag
+Accept: application/json
+Authorization: Bearer {{authToken}}
+
+### Update material metadata and tags
+PUT {{baseUrl}}/api/library/materials/{{materialId}}
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "title": "Example material",
+  "author": null,
+  "description": "Updated description",
+  "category": "Programming",
+  "status": "Reading",
+  "progressPercent": 0,
+  "collectionId": "{{collectionId}}",
+  "tags": ["replace-with-a-real-tag"]
+}
+
+### Set favorite state
+PATCH {{baseUrl}}/api/library/materials/{{materialId}}/favorite
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "isFavorite": true
+}
+
+### Preview (PDF, TXT, and images only)
+GET {{baseUrl}}/api/library/materials/{{materialId}}/content
+Authorization: Bearer {{authToken}}
+
+### Download the material
+GET {{baseUrl}}/api/library/materials/{{materialId}}/download
+Authorization: Bearer {{authToken}}
+
+### Replace the material file; change the local path and MIME type as needed
+PUT {{baseUrl}}/api/library/materials/{{materialId}}/file
+Content-Type: multipart/form-data; boundary=LibraryReplacementBoundary
+Authorization: Bearer {{authToken}}
+
+--LibraryReplacementBoundary
+Content-Disposition: form-data; name="File"; filename="replacement.pdf"
+Content-Type: application/pdf
+
+< C:\path\to\allowed-replacement.pdf
+--LibraryReplacementBoundary--
+
+### Import actual records from the old browser library (idempotent; localStorage is retained)
+POST {{baseUrl}}/api/library/materials/import-legacy
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "materials": [
+    {
+      "id": "copy-the-existing-library-books-id",
+      "title": "Copy a real existing title here",
+      "author": null,
+      "summary": null,
+      "category": "Programming",
+      "status": "Reading",
+      "progress": 0
+    }
+  ]
+}
+
+### Rename a collection
+PUT {{baseUrl}}/api/library/collections/{{collectionId}}
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "name": "Updated collection name"
+}
+
+### Delete a material (also removes its private file)
+DELETE {{baseUrl}}/api/library/materials/{{materialId}}
+Authorization: Bearer {{authToken}}
+
+### Delete a collection (materials remain unfiled)
+DELETE {{baseUrl}}/api/library/collections/{{collectionId}}
+Authorization: Bearer {{authToken}}

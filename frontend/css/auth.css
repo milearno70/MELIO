@@ -417,26 +417,28 @@
 
 @media (min-width: 761px) {
   .auth-page {
-    display: block;
-    min-height: 100vh;
+    --design-width: min(100vw, 90rem, calc(100dvh * 45 / 32));
+    display: grid;
+    min-height: 100dvh;
+    place-content: center;
     padding: 0;
-    overflow-x: hidden;
+    overflow: hidden;
     background-color: var(--color-cream);
-    background-position: center top;
+    background-position: center;
     background-repeat: no-repeat;
-    background-size: min(100vw, 90rem) auto;
+    background-size: calc(var(--design-width) * 16 / 9) auto;
   }
 
   .auth-page--login {
-    background-image: url("../assets/images/design/login-reference.png");
+    background-image: url("../assets/images/design/login-wide.png");
   }
 
   .auth-page--signup {
-    background-image: url("../assets/images/design/signup-reference.png");
+    background-image: url("../assets/images/design/signup-wide.png");
   }
 
   .auth-page--reset {
-    background-image: url("../assets/images/design/reset-password-reference.png");
+    background-image: url("../assets/images/design/reset-password-wide.png");
   }
 
   .auth-page--login,
@@ -456,10 +458,10 @@
 
   .auth-layout {
     display: block;
-    width: min(100vw, 90rem);
+    width: var(--design-width);
     min-height: 0;
     aspect-ratio: 45 / 32;
-    margin: 0 auto;
+    container-type: inline-size;
   }
 
   .auth-journal {
@@ -547,14 +549,23 @@
 
   .auth-card .form-input {
     min-height: 0;
-    padding: 1.3em 0.4em 0;
+    padding: 0.8em 0 0 19%;
     border: 0;
     border-radius: 0;
     background: transparent;
     box-shadow: none;
     color: #176b73;
     font-family: var(--font-hand);
-    font-size: clamp(0.65rem, 1vw, 0.95rem);
+    font-size: clamp(0.65rem, 1cqw, 0.95rem);
+  }
+
+  .auth-card .form-input:autofill,
+  .auth-card .form-input:-webkit-autofill {
+    background-color: transparent !important;
+    box-shadow: 0 0 0 1000px transparent inset;
+    -webkit-box-shadow: 0 0 0 1000px transparent inset;
+    -webkit-text-fill-color: #176b73;
+    transition: background-color 5000s ease-in-out 0s;
   }
 
   .auth-card .form-input::placeholder {
@@ -621,15 +632,6 @@
     top: 75.4%;
     left: 56.7%;
     height: 7.6%;
-  }
-
-  .auth-page--login #login-form .form-input,
-  .auth-page--reset #reset-password-form .form-input {
-    padding-top: 2.2em;
-  }
-
-  .auth-page--signup #register-form .form-input {
-    padding-top: 1.7em;
   }
 
   .auth-login-options {
@@ -727,6 +729,10 @@
   .auth-page--login .auth-switch,
   .auth-page--signup .auth-switch {
     top: 95.8%;
+  }
+
+  .auth-page--login .auth-switch {
+    margin-top: 0;
   }
 
   .auth-page--reset .auth-switch {

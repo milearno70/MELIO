@@ -1,7 +1,9 @@
 using System.Text;
+using System.Text.Json.Serialization;
 using MELIO.Api.Auth;
 using MELIO.Api.Data;
 using MELIO.Api.Models;
+using MELIO.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -34,7 +36,11 @@ if (signingKey.Length < 32)
 }
 
 builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlServer(connectionString));
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    });
 builder.Services.AddOpenApi();
 builder.Services.AddCors(options =>
 {
@@ -48,6 +54,8 @@ builder.Services.AddCors(options =>
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddSingleton(jwtOptions);
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
+builder.Services.AddSingleton<ILibraryFileStorage, LibraryFileStorage>();
+builder.Services.AddScoped<ILibraryService, LibraryService>();
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

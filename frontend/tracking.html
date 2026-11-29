@@ -32,6 +32,13 @@
         <a class="btn btn-primary" href="pomodoro.html">◷ Study now</a>
       </header>
 
+      <p class="tracking-load-status" data-tracking-status role="status">Loading your study sessions…</p>
+      <p class="tracking-load-error" data-tracking-error role="alert" hidden>
+        <span data-tracking-error-message></span>
+        <button type="button" class="tracking-retry" data-tracking-retry>Try again</button>
+      </p>
+      <p class="tracking-sync-status" data-tracking-sync-status role="status" aria-live="polite" hidden></p>
+
       <section class="tracking-controls" aria-label="Study tracking controls">
         <div class="tracking-period" role="group" aria-label="Select reporting period">
           <button class="tracking-period__button" type="button" data-period="7" aria-pressed="true">7 days</button>
@@ -81,7 +88,7 @@
             <p class="page-heading__eyebrow">A gentle look back</p>
             <h2 id="activity-title">One day at a time</h2>
           </div>
-          <span class="tracking-chart__caption">Daily totals · UTC</span>
+          <span class="tracking-chart__caption">Focused time · UTC</span>
         </header>
         <ol class="activity-chart" data-activity-chart aria-label="Daily study time"></ol>
         <p class="tracking-empty" data-chart-empty hidden>No study time recorded in this period yet.</p>

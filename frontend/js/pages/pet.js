@@ -1,9 +1,9 @@
 import { DEFAULT_PET_LOOK, mountPetAvatar, PET_HAIR_COLORS } from "../components/pet-avatar.js";
-import { readStoredData, writeStoredData } from "../core/storage.js";
+import { createNewPetState, readPetState, savePetState } from "../core/pet-state.js";
+import { ApiError, clearAuthToken } from "../api.js";
+import { fetchStudySessions } from "../core/study-sessions.js";
 import { startAppPage } from "../core/page-shell.js";
 
-const STATE_KEY = "pet-rewards-state";
-const SESSIONS_KEY = "study-sessions";
 const REWARDS = [
   {
     id: "focus-friend",
@@ -16,7 +16,7 @@ const REWARDS = [
   {
     id: "gentle-care",
     title: "Gentle Care",
-    description: "Share three cozy treats with Mochi.",
+    description: "Share three cozy treats with your study buddy.",
     icon: "♡",
     target: 3,
     progress: (state) => state.feedCount
@@ -24,62 +24,114 @@ const REWARDS = [
   {
     id: "happy-heart",
     title: "Happy Heart",
-    description: "Help Mochi feel 90% happy.",
+    description: "Help your study buddy feel 90% happy.",
     icon: "♥",
     target: 90,
     progress: (state) => state.happiness
   }
 ];
-const DEFAULT_STATE = {
-  look: DEFAULT_PET_LOOK,
-  happiness: 72,
-  energy: 68,
-  xp: 45,
-  level: 3,
-  treats: 4,
-  feedCount: 0,
-  claimedRewards: [],
-  message: "Mochi is happy you’re here. What shall you do together?"
-};
-
-function boundedNumber(value, fallback, maximum) {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? Math.min(maximum, Math.max(0, Math.round(parsed))) : fallback;
-}
-
-function normalizeState(value) {
-  const input = value && typeof value === "object" ? value : {};
-  return {
-    look: { ...DEFAULT_PET_LOOK, ...(input.look && typeof input.look === "object" ? input.look : {}) },
-    happiness: boundedNumber(input.happiness, DEFAULT_STATE.happiness, 100),
-    energy: boundedNumber(input.energy, DEFAULT_STATE.energy, 100),
-    xp: boundedNumber(input.xp, DEFAULT_STATE.xp, 99),
-    level: Math.max(1, boundedNumber(input.level, DEFAULT_STATE.level, 999)),
-    treats: boundedNumber(input.treats, DEFAULT_STATE.treats, 99),
-    feedCount: boundedNumber(input.feedCount, 0, 9999),
-    claimedRewards: Array.isArray(input.claimedRewards)
-      ? [...new Set(input.claimedRewards.filter((id) => REWARDS.some((reward) => reward.id === id)))]
-      : [],
-    message: typeof input.message === "string" ? input.message.slice(0, 180) : DEFAULT_STATE.message
-  };
-}
-
 function normalizeFocusSessions(value) {
   return Array.isArray(value)
-    ? value.filter((session) => session && !session.sample && Number(session.minutes) > 0)
+    ? value.filter((session) => session &&
+      !session.sample &&
+      (session.mode === "focus" || session.type === "Focus") &&
+      session.completed === true &&
+      session.skipped !== true)
     : [];
 }
 
-function initializePet(root) {
+function renderChoices(container, choices, selected, onSelect, colorChoices = false) {
+  const buttons = choices.map((choice) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `pet-choice${colorChoices ? " pet-choice--swatch" : ""}`;
+    const value = typeof choice === "object" ? choice.name : choice;
+    const label = colorChoices ? value : `${typeof choice === "number" ? "Option" : "Style"} ${value}`;
+    button.setAttribute("aria-label", label);
+    button.setAttribute("aria-pressed", String(value === selected));
+    if (colorChoices) {
+      button.style.backgroundColor = choice.hex;
+      button.title = value;
+    } else {
+      button.textContent = String(value);
+    }
+    button.addEventListener("click", () => onSelect(value));
+    return button;
+  });
+  container.replaceChildren(...buttons);
+}
+
+function initializePet(root, currentUser) {
   const page = root.querySelector(".pet-page");
-  const state = normalizeState(readStoredData(STATE_KEY, null));
-  const focusSessions = normalizeFocusSessions(readStoredData(SESSIONS_KEY, null));
-  const avatar = mountPetAvatar(page.querySelector("[data-pet-avatar]"), state.look);
+  const creation = page.querySelector("[data-pet-creation]");
+  const petView = page.querySelector("[data-pet-view]");
+  const form = creation.querySelector("[data-adoption-form]");
+  const nameInput = form.querySelector("#pet-name");
+  const creationError = creation.querySelector("[data-adoption-error]");
+  let state = readPetState(currentUser);
+
+  if (!state) {
+    creation.hidden = false;
+    petView.hidden = true;
+    const avatar = mountPetAvatar(creation.querySelector("[data-creation-avatar]"), DEFAULT_PET_LOOK, "Pet preview");
+
+    function renderCreationCustomizer() {
+      const look = avatar.getLook();
+      renderChoices(creation.querySelector("[data-create-skin-options]"), [1, 2, 3, 4], look.skin, (skin) => updateCreationLook({ skin }));
+      renderChoices(creation.querySelector("[data-create-outfit-options]"), [1, 2, 3, 4, 5], look.clothes, (clothes) => updateCreationLook({ clothes }));
+      renderChoices(creation.querySelector("[data-create-face-options]"), [1, 2, 3, 4], look.face, (face) => updateCreationLook({ face }));
+      renderChoices(creation.querySelector("[data-create-hair-style-options]"), [1, 2, 3, 4, 5], look.hairStyle, (hairStyle) => updateCreationLook({ hairStyle }));
+      renderChoices(creation.querySelector("[data-create-hair-color-options]"), PET_HAIR_COLORS, look.hairColor, (hairColor) => updateCreationLook({ hairColor }), true);
+      creation.querySelector("[data-create-hair-color-group]").hidden = !look.hairStyle;
+    }
+
+    function updateCreationLook(changes) {
+      avatar.update(changes);
+      renderCreationCustomizer();
+    }
+
+    nameInput.addEventListener("input", () => {
+      nameInput.setCustomValidity("");
+      creationError.hidden = true;
+      avatar.setName(nameInput.value.trim());
+    });
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = nameInput.value.trim();
+      if (!name || Array.from(name).length > 20) {
+        nameInput.setCustomValidity(name ? "Use a name with no more than 20 characters." : "Please choose a name.");
+        form.reportValidity();
+        return;
+      }
+
+      nameInput.setCustomValidity("");
+      state = createNewPetState(name, avatar.getLook());
+      if (!state || !savePetState(currentUser, state)) {
+        creationError.textContent = "We couldn’t save your pet. Please try again.";
+        creationError.hidden = false;
+        return;
+      }
+
+      window.location.assign("pet.html");
+    });
+
+    renderCreationCustomizer();
+    return;
+  }
+
+  creation.hidden = true;
+  petView.hidden = false;
+  let focusSessions = [];
+  const avatar = mountPetAvatar(page.querySelector("[data-pet-avatar]"), state.look, state.name);
+  const rewardStatus = page.querySelector("[data-reward-status]");
 
   function saveState() {
-    const saved = writeStoredData(STATE_KEY, state);
+    const saved = savePetState(currentUser, state);
     const status = page.querySelector("[data-pet-save-status]");
-    status.textContent = saved ? "Mochi’s care is saved in this browser." : "Could not save Mochi’s care.";
+    status.textContent = saved
+      ? `${state.name}’s care is saved in this browser.`
+      : `Could not save ${state.name}’s care.`;
     status.dataset.state = saved ? "saved" : "error";
   }
 
@@ -90,47 +142,30 @@ function initializePet(root) {
     return state.level;
   }
 
-  function updateMeter(selector, value) {
+  function updateMeter(selector, value, label) {
     const meter = page.querySelector(selector);
     meter.setAttribute("aria-valuenow", String(value));
+    meter.setAttribute("aria-label", label);
     meter.querySelector("span").style.setProperty("--pet-progress", `${value}%`);
   }
 
   function renderState() {
+    page.querySelectorAll("[data-pet-name]").forEach((element) => {
+      element.textContent = state.name;
+    });
     page.querySelector("[data-happiness-value]").textContent = `${state.happiness}%`;
     page.querySelector("[data-energy-value]").textContent = `${state.energy}%`;
     page.querySelector("[data-level]").textContent = String(state.level);
     page.querySelector("[data-xp-value]").textContent = String(state.xp);
     page.querySelector("[data-treat-count]").textContent = String(state.treats);
     page.querySelector("[data-pet-message]").textContent = state.message;
-    updateMeter("[data-happiness-bar]", state.happiness);
-    updateMeter("[data-energy-bar]", state.energy);
-    updateMeter("[data-xp-bar]", state.xp);
+    updateMeter("[data-happiness-bar]", state.happiness, `${state.name}’s happiness`);
+    updateMeter("[data-energy-bar]", state.energy, `${state.name}’s energy`);
+    updateMeter("[data-xp-bar]", state.xp, `${state.name}’s friendship experience`);
     page.querySelector("[data-care-action='feed']").disabled = state.treats === 0;
     page.querySelector("[data-care-action='play']").disabled = state.energy < 10;
     page.querySelector("[data-reward-count]").textContent =
       `${state.claimedRewards.length} ${state.claimedRewards.length === 1 ? "sticker" : "stickers"} collected`;
-  }
-
-  function renderChoices(container, choices, selected, onSelect, colorChoices = false) {
-    const buttons = choices.map((choice) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = `pet-choice${colorChoices ? " pet-choice--swatch" : ""}`;
-      const value = typeof choice === "object" ? choice.name : choice;
-      const label = colorChoices ? value : `${typeof choice === "number" ? "Option" : "Style"} ${value}`;
-      button.setAttribute("aria-label", label);
-      button.setAttribute("aria-pressed", String(value === selected));
-      if (colorChoices) {
-        button.style.backgroundColor = choice.hex;
-        button.title = value;
-      } else {
-        button.textContent = String(value);
-      }
-      button.addEventListener("click", () => onSelect(value));
-      return button;
-    });
-    container.replaceChildren(...buttons);
   }
 
   function renderCustomizer() {
@@ -204,7 +239,9 @@ function initializePet(root) {
         state.treats = Math.min(99, state.treats + 1);
         const previousLevel = state.level;
         const newLevel = gainXp(15);
-        state.message = newLevel > previousLevel ? "Mochi levelled up! Your friendship is growing." : `${reward.title} is tucked into the sticker book!`;
+        state.message = newLevel > previousLevel
+          ? `${state.name} levelled up! Your friendship is growing.`
+          : `${reward.title} is tucked into the sticker book!`;
         saveState();
         renderState();
         renderRewards();
@@ -216,10 +253,28 @@ function initializePet(root) {
     grid.replaceChildren(...cards);
   }
 
+  async function loadFocusSessions() {
+    rewardStatus.hidden = false;
+    rewardStatus.textContent = "Loading focus-session progress…";
+    try {
+      focusSessions = normalizeFocusSessions(await fetchStudySessions(currentUser, { limit: 1000 }));
+      rewardStatus.hidden = true;
+      renderRewards();
+    } catch (error) {
+      console.error("MELIO could not load Pet & Rewards focus-session progress.", error);
+      if (error instanceof ApiError && error.status === 401) {
+        clearAuthToken();
+        window.location.replace("login.html");
+        return;
+      }
+      rewardStatus.textContent = "Focus-session progress could not be loaded. Please try again later.";
+    }
+  }
+
   function interact(action) {
     if (action === "feed") {
       if (state.treats < 1) {
-        state.message = "Mochi is out of treats. Collect a sticker reward for another one.";
+        state.message = `${state.name} is out of treats. Collect a sticker reward for another one.`;
         renderState();
         return;
       }
@@ -229,10 +284,12 @@ function initializePet(root) {
       state.energy = Math.min(100, state.energy + 4);
       const previousLevel = state.level;
       gainXp(8);
-      state.message = state.level > previousLevel ? "Mochi grew a level after that lovely treat!" : "Mochi happily accepted a little treat. ♡";
+      state.message = state.level > previousLevel
+        ? `${state.name} grew a level after that lovely treat!`
+        : `${state.name} happily accepted a little treat. ♡`;
     } else if (action === "play") {
       if (state.energy < 10) {
-        state.message = "Mochi needs a little rest before playing.";
+        state.message = `${state.name} needs a little rest before playing.`;
         renderState();
         return;
       }
@@ -240,13 +297,17 @@ function initializePet(root) {
       state.energy = Math.max(0, state.energy - 12);
       const previousLevel = state.level;
       gainXp(12);
-      state.message = state.level > previousLevel ? "A lovely playtime leveled Mochi up!" : "Mochi had so much fun playing with you! ✦";
+      state.message = state.level > previousLevel
+        ? `A lovely playtime leveled ${state.name} up!`
+        : `${state.name} had so much fun playing with you! ✦`;
     } else if (action === "rest") {
       state.energy = Math.min(100, state.energy + 25);
       state.happiness = Math.min(100, state.happiness + 2);
       const previousLevel = state.level;
       gainXp(4);
-      state.message = state.level > previousLevel ? "Mochi woke up a little more grown-up!" : "A quiet rest helped Mochi feel refreshed. ☾";
+      state.message = state.level > previousLevel
+        ? `${state.name} woke up a little more grown-up!`
+        : `A quiet rest helped ${state.name} feel refreshed. ☾`;
     }
 
     saveState();
@@ -261,6 +322,7 @@ function initializePet(root) {
   renderState();
   renderCustomizer();
   renderRewards();
+  void loadFocusSessions();
 }
 
 startAppPage({

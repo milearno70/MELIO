@@ -35,25 +35,27 @@ function normalizeLook(value) {
   return look;
 }
 
-export function mountPetAvatar(container, initialLook = DEFAULT_PET_LOOK) {
+export function mountPetAvatar(container, initialLook = DEFAULT_PET_LOOK, initialName = "Study buddy") {
   if (!(container instanceof HTMLElement)) {
     throw new TypeError("MELIO pet avatar requires an HTML container.");
   }
 
   const layers = Object.fromEntries(["body", "clothes", "face", "hair"].map((part) => {
     const image = document.createElement("img");
+    image.className = `pet-avatar__layer pet-avatar__layer--${part}`;
     image.alt = "";
     image.setAttribute("aria-hidden", "true");
     container.append(image);
     return [part, image];
   }));
   let look = normalizeLook(initialLook);
+  let name = typeof initialName === "string" && initialName.trim() ? initialName.trim() : "Study buddy";
 
   function setLayer(image, source) {
     image.style.visibility = "visible";
     image.onerror = () => {
       image.style.visibility = "hidden";
-      console.warn(`MELIO could not load a Mochi appearance asset: ${source}`);
+      console.warn(`MELIO could not load a pet appearance asset: ${source}`);
     };
     image.src = source;
   }
@@ -69,7 +71,7 @@ export function mountPetAvatar(container, initialLook = DEFAULT_PET_LOOK) {
       layers.hair.removeAttribute("src");
       layers.hair.style.visibility = "hidden";
     }
-    container.setAttribute("aria-label", `Mochi, skin ${look.skin}, outfit ${look.clothes}`);
+    container.setAttribute("aria-label", `${name}, skin ${look.skin}, outfit ${look.clothes}`);
   }
 
   render();
@@ -81,6 +83,10 @@ export function mountPetAvatar(container, initialLook = DEFAULT_PET_LOOK) {
       look = normalizeLook({ ...look, ...changes });
       render();
       return { ...look };
+    },
+    setName(value) {
+      name = typeof value === "string" && value.trim() ? value.trim() : "Pet preview";
+      container.setAttribute("aria-label", `${name}, skin ${look.skin}, outfit ${look.clothes}`);
     }
   };
 }
