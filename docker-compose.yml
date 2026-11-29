@@ -5,8 +5,9 @@ services:
       dockerfile: docker/api.Dockerfile
       target: migrate
     command: ["--connection", "Data Source=/data/melio.db"]
-    environment:
+        environment:
       Jwt__Key: ${Jwt__Key:?Jwt__Key must be set in .env (min 32 bytes)}
+      ConnectionStrings__DefaultConnection: "Data Source=/data/melio.db"
     volumes:
       - melio-data:/data
     restart: "no"
