@@ -1,0 +1,41 @@
+name: CI
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      P: backend/MELIO.Api/MELIO.Api.csproj
+      Jwt__Key: ci-only-dummy-key-0123456789-abcdefghij
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore "$P"
+      - run: dotnet build "$P" -c Release --no-restore
+      - name: EF pending changes
+        run: |
+          if [ -d backend/MELIO.Api/Migrations ]; then
+            dotnet tool install --global dotnet-ef
+            export PATH="$PATH:$HOME/.dotnet/tools"
+            dotnet ef migrations has-pending-model-changes --project "$P" --no-build -c Release
+          else
+            echo "Migrations yoxdur, atlandı."
+          fi
+      - name: Tests
+        run: |
+          if find . -name "*Tests*.csproj" | grep -q .; then dotnet test -c Release; else echo "Test yoxdur, atlandı."; fi
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: JS syntax check
+        run: |
+          s=0
+          for f in frontend/js/*.js; do cp "$f" /tmp/c.mjs; node --check /tmp/c.mjs || s=1; done
+          exit $s
