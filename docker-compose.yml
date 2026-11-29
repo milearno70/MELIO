@@ -1,0 +1,27 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    ports:
+      - "5030:5030"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Jwt__Key: ${Jwt__Key:?Jwt__Key must be set in .env (min 32 bytes)}
+      ConnectionStrings__DefaultConnection: ${ConnectionStrings__DefaultConnection:-Data Source=/data/melio.db}
+    volumes:
+      - melio-data:/data
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    ports:
+      - "5500:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  melio-data:
