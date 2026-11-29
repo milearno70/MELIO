@@ -17,7 +17,8 @@ jobs:
       - run: dotnet build "$P" -c Release --no-restore
       - name: EF pending changes
         run: |
-          if [ -d backend/MELIO.Api/Migrations ]; then
+          if [ -d 
+              backend/MELIO.Api/Data/Migrations ]; then
             dotnet tool install --global dotnet-ef
             export PATH="$PATH:$HOME/.dotnet/tools"
             dotnet ef migrations has-pending-model-changes --project "$P" --no-build -c Release
