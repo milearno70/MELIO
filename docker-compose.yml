@@ -1,0 +1,43 @@
+services:
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+      target: migrate
+    command: ["--connection", "Data Source=/data/melio.db"]
+    environment:
+      Jwt__Key: ${Jwt__Key:?Jwt__Key must be set in .env (min 32 bytes)}
+      ConnectionStrings__DefaultConnection: "Data Source=/data/melio.db"
+    volumes:
+      - melio-data:/data
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    ports:
+      - "5030:5030"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Jwt__Key: ${Jwt__Key:?Jwt__Key must be set in .env (min 32 bytes)}
+      ConnectionStrings__DefaultConnection: ${ConnectionStrings__DefaultConnection:-Data Source=/data/melio.db}
+    volumes:
+      - melio-data:/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    ports:
+      - "5500:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  melio-data:
