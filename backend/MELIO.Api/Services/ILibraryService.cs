@@ -33,14 +33,63 @@ public interface ILibraryService
         ReplaceLibraryFileRequest request,
         CancellationToken cancellationToken);
 
+    Task<LibraryMaterialResponse?> SetCoverAsync(
+        Guid userId,
+        Guid id,
+        SetLibraryCoverRequest request,
+        CancellationToken cancellationToken);
+
+    Task<LibraryMaterialResponse?> ReplaceCoverAsync(
+        Guid userId,
+        Guid id,
+        ReplaceLibraryCoverRequest request,
+        CancellationToken cancellationToken);
+
     Task<LibraryMaterialResponse?> SetFavoriteAsync(
         Guid userId,
         Guid id,
         SetLibraryFavoriteRequest request,
         CancellationToken cancellationToken);
 
+    Task<LibraryMaterialResponse?> UpdateReadingProgressAsync(
+        Guid userId,
+        Guid id,
+        UpdateLibraryReadingProgressRequest request,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<LibraryReaderAnnotationResponse>?> GetReaderAnnotationsAsync(
+        Guid userId,
+        Guid materialId,
+        CancellationToken cancellationToken);
+
+    Task<LibraryReaderAnnotationResponse?> GetReaderAnnotationAsync(
+        Guid userId,
+        Guid materialId,
+        Guid annotationId,
+        CancellationToken cancellationToken);
+
+    Task<LibraryReaderAnnotationResponse?> CreateReaderAnnotationAsync(
+        Guid userId,
+        Guid materialId,
+        CreateLibraryReaderAnnotationRequest request,
+        CancellationToken cancellationToken);
+
+    Task<LibraryReaderAnnotationResponse?> UpdateReaderAnnotationAsync(
+        Guid userId,
+        Guid materialId,
+        Guid annotationId,
+        UpdateLibraryReaderAnnotationRequest request,
+        CancellationToken cancellationToken);
+
+    Task<bool> DeleteReaderAnnotationAsync(
+        Guid userId,
+        Guid materialId,
+        Guid annotationId,
+        CancellationToken cancellationToken);
+
     Task<bool> DeleteMaterialAsync(Guid userId, Guid id, CancellationToken cancellationToken);
     Task<LibraryFileResponse?> GetFileAsync(Guid userId, Guid id, CancellationToken cancellationToken);
+    Task<LibraryFileResponse?> GetCoverFileAsync(Guid userId, Guid id, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<LibraryCollectionResponse>> GetCollectionsAsync(
         Guid userId,

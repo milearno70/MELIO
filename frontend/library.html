@@ -160,6 +160,36 @@
             <textarea class="form-input book-form__summary" name="Description" maxlength="2000"
               placeholder="A thought, a quote, or what you hope to learn…"></textarea>
           </label>
+          <fieldset class="book-cover-editor">
+            <legend class="form-label">Book cover</legend>
+            <label class="form-group">
+              <span class="form-label">Choose a style</span>
+              <select class="form-select" name="CoverSelection" data-cover-selection>
+                <option value="default">Default MELIO cover</option>
+                <optgroup label="Built-in templates" data-cover-template-options></optgroup>
+                <option value="custom">Custom image…</option>
+              </select>
+            </label>
+            <label class="form-group" data-cover-file-field hidden>
+              <span class="form-label">Choose a cover image</span>
+              <input class="form-input book-file-input" type="file" name="CoverFile" data-cover-file
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+              <span class="form-help">JPG, PNG or WEBP · up to 5 MiB</span>
+            </label>
+            <div class="book-cover-preview" data-cover-preview>
+              <div class="book-cover-preview__default" data-cover-preview-default aria-hidden="true">
+                <span>✿</span>
+                <strong>MELIO</strong>
+                <small>A little knowledge, just for you</small>
+              </div>
+              <img class="book-cover-preview__image" data-cover-preview-image alt="" hidden>
+            </div>
+            <div class="book-cover-editor__actions">
+              <button class="btn btn-soft btn-small" type="button" data-remove-cover>Use default cover</button>
+              <span class="form-help">Preview your choice here before saving.</span>
+            </div>
+            <p class="book-form__feedback" data-cover-feedback role="alert" hidden></p>
+          </fieldset>
           <label class="form-group" data-file-field>
             <span class="form-label">Choose a file</span>
             <input class="form-input book-file-input" type="file" name="File"
@@ -194,10 +224,68 @@
         <p class="book-detail-dialog__file" data-details-file></p>
         <div class="book-form__actions">
           <button class="btn btn-soft" type="button" data-details-favorite aria-pressed="false">Add to favorites</button>
+          <button class="btn btn-primary" type="button" data-details-open hidden>Read / preview</button>
           <button class="btn btn-secondary" type="button" data-details-download>Download</button>
           <button class="btn btn-secondary" type="button" data-details-edit>Edit details</button>
           <button class="btn btn-soft" type="button" data-close-details>Close</button>
         </div>
+      </dialog>
+
+      <dialog class="book-dialog book-reader-dialog card" data-reader-dialog aria-labelledby="reader-title">
+        <header class="dialog-heading">
+          <div>
+            <p class="page-heading__eyebrow" data-reader-kind>Reading room</p>
+            <h2 id="reader-title" data-reader-title></h2>
+            <p class="book-detail-dialog__author" data-reader-subtitle></p>
+          </div>
+          <button class="icon-button" type="button" data-close-reader aria-label="Close reader">×</button>
+        </header>
+        <div class="reader-toolbar" data-reader-pdf-controls hidden role="toolbar" aria-label="PDF reading tools">
+          <button class="btn btn-soft btn-small" type="button" data-reader-previous aria-label="Previous page">←</button>
+          <button class="btn btn-soft btn-small" type="button" data-reader-next aria-label="Next page">→</button>
+          <label class="reader-page-jump">
+            <span>Page</span>
+            <input class="form-input" type="number" min="1" value="1" data-reader-page>
+            <span data-reader-page-count>of —</span>
+          </label>
+          <button class="btn btn-soft btn-small" type="button" data-reader-page-go>Go</button>
+          <button class="btn btn-soft btn-small" type="button" data-reader-zoom-out aria-label="Zoom out">−</button>
+          <span class="reader-zoom" data-reader-zoom>100%</span>
+          <button class="btn btn-soft btn-small" type="button" data-reader-zoom-in aria-label="Zoom in">＋</button>
+          <button class="btn btn-soft btn-small" type="button" data-reader-bookmark>Bookmark page</button>
+          <button class="btn btn-soft btn-small" type="button" data-reader-highlight disabled>Highlight selection</button>
+        </div>
+        <p class="reader-status" data-reader-status role="status" aria-live="polite"></p>
+        <section class="reader-document" data-reader-document hidden aria-label="PDF page">
+          <div class="reader-page" data-reader-page-surface>
+            <canvas data-reader-canvas></canvas>
+            <div class="reader-highlight-layer" data-reader-highlight-layer aria-hidden="true"></div>
+            <div class="reader-text-layer textLayer" data-reader-text-layer></div>
+          </div>
+        </section>
+        <pre class="reader-text-preview" data-reader-text-preview hidden></pre>
+        <img class="reader-image-preview" data-reader-image-preview alt="" hidden>
+        <p class="reader-docx-note" data-reader-docx-note hidden>
+          This read-only preview may look different from Word. Download the file for its original layout.
+        </p>
+        <section class="reader-docx-preview" data-reader-docx-preview hidden aria-label="Read-only Word document preview"></section>
+        <section class="reader-download-only" data-reader-download-only hidden>
+          <p>PowerPoint files stay download-only. Your original file is available from the material details.</p>
+        </section>
+        <section class="reader-annotations" data-reader-annotations hidden aria-label="PDF bookmarks, highlights and notes">
+          <form class="reader-note-form" data-reader-note-form>
+            <label class="form-group">
+              <span class="form-label" data-reader-note-label>Note on this page</span>
+              <textarea class="form-input" name="ReaderNote" maxlength="2000" rows="3"
+                placeholder="Save a thought about this page…"></textarea>
+            </label>
+            <div class="reader-note-actions">
+              <button class="btn btn-primary btn-small" type="submit" data-reader-note-save>Save note</button>
+              <button class="btn btn-soft btn-small" type="button" data-reader-note-cancel hidden>Cancel edit</button>
+            </div>
+          </form>
+          <div class="reader-annotation-list" data-reader-annotation-list></div>
+        </section>
       </dialog>
     </div>
   </template>

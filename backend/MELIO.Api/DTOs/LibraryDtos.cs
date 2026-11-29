@@ -64,10 +64,58 @@ public sealed record ReplaceLibraryFileRequest
     public required IFormFile File { get; init; }
 }
 
+/// <summary>Image file used as a material's custom cover.</summary>
+public sealed record ReplaceLibraryCoverRequest
+{
+    [Required]
+    public required IFormFile File { get; init; }
+}
+
+/// <summary>Default or built-in cover choice for a library material.</summary>
+public sealed record SetLibraryCoverRequest
+{
+    public LibraryCoverType CoverType { get; init; }
+
+    [StringLength(80)]
+    public string? TemplateId { get; init; }
+}
+
 /// <summary>Favorite state for a library material.</summary>
 public sealed record SetLibraryFavoriteRequest
 {
     public bool IsFavorite { get; init; }
+}
+
+/// <summary>Reading position and total page count for a PDF material.</summary>
+public sealed record UpdateLibraryReadingProgressRequest
+{
+    [Range(1, 1000000)]
+    public int CurrentPage { get; init; }
+
+    [Range(1, 1000000)]
+    public int TotalPages { get; init; }
+}
+
+/// <summary>A bookmark, text highlight, or personal note in a library reader.</summary>
+public sealed record CreateLibraryReaderAnnotationRequest
+{
+    public LibraryReaderAnnotationKind Kind { get; init; }
+
+    [Range(1, 1000000)]
+    public int PageNumber { get; init; }
+
+    [StringLength(2000)]
+    public string? Text { get; init; }
+
+    [StringLength(4000)]
+    public string? BoundsJson { get; init; }
+}
+
+/// <summary>Replacement text for a personal reader note.</summary>
+public sealed record UpdateLibraryReaderAnnotationRequest
+{
+    [Required, StringLength(2000, MinimumLength = 1)]
+    public required string Text { get; init; }
 }
 
 /// <summary>Metadata for one item imported from the legacy browser library.</summary>
@@ -139,6 +187,20 @@ public sealed record LibraryMaterialResponse(
     long? FileSizeBytes,
     bool HasFile,
     IReadOnlyList<string> Tags,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    LibraryCoverType CoverType,
+    string? CoverTemplateId,
+    int? LastReadPage,
+    int? TotalPages);
+
+/// <summary>A saved reader annotation belonging to one library material.</summary>
+public sealed record LibraryReaderAnnotationResponse(
+    Guid Id,
+    LibraryReaderAnnotationKind Kind,
+    int PageNumber,
+    string? Text,
+    string? BoundsJson,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 

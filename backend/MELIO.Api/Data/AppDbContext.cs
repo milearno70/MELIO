@@ -12,6 +12,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<LibraryCollection> LibraryCollections => Set<LibraryCollection>();
     public DbSet<LibraryTag> LibraryTags => Set<LibraryTag>();
     public DbSet<LibraryMaterialTag> LibraryMaterialTags => Set<LibraryMaterialTag>();
+    public DbSet<LibraryReaderAnnotation> LibraryReaderAnnotations => Set<LibraryReaderAnnotation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -77,6 +78,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         material.Property(entity => entity.OriginalFileName).HasMaxLength(255);
         material.Property(entity => entity.StoredFileName).HasMaxLength(64);
         material.Property(entity => entity.ContentType).HasMaxLength(128);
+        material.Property(entity => entity.CoverType)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasDefaultValue(LibraryCoverType.Default)
+            .IsRequired();
+        material.Property(entity => entity.CoverTemplateId).HasMaxLength(80);
+        material.Property(entity => entity.CoverStoredFileName).HasMaxLength(64);
+        material.Property(entity => entity.CoverContentType).HasMaxLength(128);
+        material.Property(entity => entity.LastReadPage);
+        material.Property(entity => entity.TotalPages);
         material.Property(entity => entity.LegacyId).HasMaxLength(100);
         material.Property(entity => entity.CreatedAt).IsRequired();
         material.Property(entity => entity.UpdatedAt).IsRequired();
@@ -120,5 +131,25 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             .HasForeignKey(entity => new { entity.UserId, entity.TagId })
             .HasPrincipalKey(entity => new { entity.UserId, entity.Id })
             .OnDelete(DeleteBehavior.NoAction);
+
+        var readerAnnotation = modelBuilder.Entity<LibraryReaderAnnotation>();
+        readerAnnotation.HasKey(entity => entity.Id);
+        readerAnnotation.Property(entity => entity.Kind)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsRequired();
+        readerAnnotation.Property(entity => entity.Text).HasMaxLength(2000);
+        readerAnnotation.Property(entity => entity.BoundsJson).HasMaxLength(4000);
+        readerAnnotation.Property(entity => entity.CreatedAt).IsRequired();
+        readerAnnotation.Property(entity => entity.UpdatedAt).IsRequired();
+        readerAnnotation.ToTable(table => table.HasCheckConstraint(
+            "CK_LibraryReaderAnnotations_PageNumber",
+            "[PageNumber] > 0"));
+        readerAnnotation.HasIndex(entity => new { entity.UserId, entity.MaterialId, entity.PageNumber });
+        readerAnnotation.HasOne<LibraryMaterial>()
+            .WithMany()
+            .HasForeignKey(entity => new { entity.UserId, entity.MaterialId })
+            .HasPrincipalKey(entity => new { entity.UserId, entity.Id })
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

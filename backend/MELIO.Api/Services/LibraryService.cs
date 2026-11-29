@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json;
 using MELIO.Api.Data;
 using MELIO.Api.DTOs;
 using MELIO.Api.Models;
@@ -208,7 +209,14 @@ public sealed class LibraryService(
         material.StoredFileName = replacement.StoredFileName;
         material.ContentType = replacement.ContentType;
         material.FileSizeBytes = replacement.SizeBytes;
+        material.LastReadPage = null;
+        material.TotalPages = null;
+        material.ProgressPercent = 0;
         material.UpdatedAt = DateTimeOffset.UtcNow;
+        var readerAnnotations = await dbContext.LibraryReaderAnnotations
+            .Where(annotation => annotation.UserId == userId && annotation.MaterialId == id)
+            .ToListAsync(cancellationToken);
+        dbContext.LibraryReaderAnnotations.RemoveRange(readerAnnotations);
 
         var saved = false;
         try
@@ -244,6 +252,95 @@ public sealed class LibraryService(
         return (await MapMaterialsAsync(userId, [material], cancellationToken))[0];
     }
 
+    public async Task<LibraryMaterialResponse?> SetCoverAsync(
+        Guid userId,
+        Guid id,
+        SetLibraryCoverRequest request,
+        CancellationToken cancellationToken)
+    {
+        var material = await dbContext.LibraryMaterials
+            .SingleOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
+        if (material is null)
+        {
+            return null;
+        }
+
+        if (!Enum.IsDefined(request.CoverType))
+        {
+            throw new LibraryValidationException("The selected cover type is not supported.");
+        }
+
+        string? templateId = null;
+        switch (request.CoverType)
+        {
+            case LibraryCoverType.Default when !string.IsNullOrWhiteSpace(request.TemplateId):
+                throw new LibraryValidationException("The default cover cannot include a template ID.");
+            case LibraryCoverType.Default:
+                break;
+            case LibraryCoverType.Template:
+                templateId = request.TemplateId?.Trim();
+                if (string.IsNullOrEmpty(templateId) ||
+                    templateId.Length > 80 ||
+                    templateId.Any(character => !char.IsAsciiLetterOrDigit(character) && character != '-'))
+                {
+                    throw new LibraryValidationException("Choose a valid built-in cover template.");
+                }
+                break;
+            case LibraryCoverType.Custom:
+                throw new LibraryValidationException("Upload a custom cover image using the cover upload endpoint.");
+        }
+
+        var previousCoverFileName = material.CoverStoredFileName;
+        material.CoverType = request.CoverType;
+        material.CoverTemplateId = templateId;
+        material.CoverStoredFileName = null;
+        material.CoverContentType = null;
+        material.UpdatedAt = DateTimeOffset.UtcNow;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        await DeletePrivateFilesAsync(userId, id, "replacing a cover", previousCoverFileName);
+        return (await MapMaterialsAsync(userId, [material], cancellationToken))[0];
+    }
+
+    public async Task<LibraryMaterialResponse?> ReplaceCoverAsync(
+        Guid userId,
+        Guid id,
+        ReplaceLibraryCoverRequest request,
+        CancellationToken cancellationToken)
+    {
+        var material = await dbContext.LibraryMaterials
+            .SingleOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
+        if (material is null)
+        {
+            return null;
+        }
+
+        var replacement = await fileStorage.SaveCoverAsync(userId, request.File, cancellationToken);
+        var previousCoverFileName = material.CoverStoredFileName;
+        material.CoverType = LibraryCoverType.Custom;
+        material.CoverTemplateId = null;
+        material.CoverStoredFileName = replacement.StoredFileName;
+        material.CoverContentType = replacement.ContentType;
+        material.UpdatedAt = DateTimeOffset.UtcNow;
+
+        var saved = false;
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            saved = true;
+        }
+        finally
+        {
+            if (!saved)
+            {
+                await fileStorage.DeleteAsync(userId, replacement.StoredFileName, CancellationToken.None);
+            }
+        }
+
+        await DeletePrivateFilesAsync(userId, id, "replacing a cover", previousCoverFileName);
+        return (await MapMaterialsAsync(userId, [material], cancellationToken))[0];
+    }
+
     public async Task<LibraryMaterialResponse?> SetFavoriteAsync(
         Guid userId,
         Guid id,
@@ -263,6 +360,174 @@ public sealed class LibraryService(
         return (await MapMaterialsAsync(userId, [material], cancellationToken))[0];
     }
 
+    public async Task<LibraryMaterialResponse?> UpdateReadingProgressAsync(
+        Guid userId,
+        Guid id,
+        UpdateLibraryReadingProgressRequest request,
+        CancellationToken cancellationToken)
+    {
+        var material = await dbContext.LibraryMaterials
+            .SingleOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
+        if (material is null)
+        {
+            return null;
+        }
+
+        if (material.ContentType != "application/pdf")
+        {
+            throw new LibraryValidationException("Reading progress is available only for PDF materials.");
+        }
+        if (request.TotalPages is < 1 or > 1_000_000 ||
+            request.CurrentPage is < 1 ||
+            request.CurrentPage > request.TotalPages)
+        {
+            throw new LibraryValidationException("The saved page must be within the PDF page count.");
+        }
+
+        material.LastReadPage = request.CurrentPage;
+        material.TotalPages = request.TotalPages;
+        material.ProgressPercent = (int)Math.Round(
+            (double)request.CurrentPage / request.TotalPages * 100,
+            MidpointRounding.AwayFromZero);
+        material.UpdatedAt = DateTimeOffset.UtcNow;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return (await MapMaterialsAsync(userId, [material], cancellationToken))[0];
+    }
+
+    public async Task<IReadOnlyList<LibraryReaderAnnotationResponse>?> GetReaderAnnotationsAsync(
+        Guid userId,
+        Guid materialId,
+        CancellationToken cancellationToken)
+    {
+        var material = await dbContext.LibraryMaterials.AsNoTracking()
+            .SingleOrDefaultAsync(
+                item => item.Id == materialId && item.UserId == userId,
+                cancellationToken);
+        if (material is null)
+        {
+            return null;
+        }
+        if (material.ContentType != "application/pdf")
+        {
+            throw new LibraryValidationException("Reader annotations are available only for PDF materials.");
+        }
+
+        var annotations = await dbContext.LibraryReaderAnnotations.AsNoTracking()
+            .Where(annotation => annotation.UserId == userId && annotation.MaterialId == materialId)
+            .OrderBy(annotation => annotation.PageNumber)
+            .ThenBy(annotation => annotation.CreatedAt)
+            .ToListAsync(cancellationToken);
+        return annotations.Select(MapReaderAnnotation).ToArray();
+    }
+
+    public async Task<LibraryReaderAnnotationResponse?> GetReaderAnnotationAsync(
+        Guid userId,
+        Guid materialId,
+        Guid annotationId,
+        CancellationToken cancellationToken)
+    {
+        var annotation = await dbContext.LibraryReaderAnnotations.AsNoTracking()
+            .Where(annotation =>
+                annotation.UserId == userId &&
+                annotation.MaterialId == materialId &&
+                annotation.Id == annotationId)
+            .SingleOrDefaultAsync(cancellationToken);
+        return annotation is null ? null : MapReaderAnnotation(annotation);
+    }
+
+    public async Task<LibraryReaderAnnotationResponse?> CreateReaderAnnotationAsync(
+        Guid userId,
+        Guid materialId,
+        CreateLibraryReaderAnnotationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var material = await dbContext.LibraryMaterials.AsNoTracking()
+            .SingleOrDefaultAsync(
+                item => item.Id == materialId && item.UserId == userId,
+                cancellationToken);
+        if (material is null)
+        {
+            return null;
+        }
+        if (material.ContentType != "application/pdf")
+        {
+            throw new LibraryValidationException("Reader annotations are available only for PDF materials.");
+        }
+        if (material.TotalPages.HasValue && request.PageNumber > material.TotalPages.Value)
+        {
+            throw new LibraryValidationException("The annotation page is beyond the PDF's page count.");
+        }
+
+        var (text, boundsJson) = NormalizeReaderAnnotation(request);
+        var now = DateTimeOffset.UtcNow;
+        var annotation = new LibraryReaderAnnotation
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            MaterialId = materialId,
+            Kind = request.Kind,
+            PageNumber = request.PageNumber,
+            Text = text,
+            BoundsJson = boundsJson,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        dbContext.LibraryReaderAnnotations.Add(annotation);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return MapReaderAnnotation(annotation);
+    }
+
+    public async Task<LibraryReaderAnnotationResponse?> UpdateReaderAnnotationAsync(
+        Guid userId,
+        Guid materialId,
+        Guid annotationId,
+        UpdateLibraryReaderAnnotationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var annotation = await dbContext.LibraryReaderAnnotations
+            .SingleOrDefaultAsync(
+                item => item.Id == annotationId &&
+                    item.MaterialId == materialId &&
+                    item.UserId == userId,
+                cancellationToken);
+        if (annotation is null)
+        {
+            return null;
+        }
+        if (annotation.Kind != LibraryReaderAnnotationKind.Note)
+        {
+            throw new LibraryValidationException("Only personal notes can be edited.");
+        }
+
+        annotation.Text = NormalizeAnnotationText(request.Text, required: true)
+            ?? throw new LibraryValidationException("A personal note must include text.");
+        annotation.UpdatedAt = DateTimeOffset.UtcNow;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return MapReaderAnnotation(annotation);
+    }
+
+    public async Task<bool> DeleteReaderAnnotationAsync(
+        Guid userId,
+        Guid materialId,
+        Guid annotationId,
+        CancellationToken cancellationToken)
+    {
+        var annotation = await dbContext.LibraryReaderAnnotations
+            .SingleOrDefaultAsync(
+                item => item.Id == annotationId &&
+                    item.MaterialId == materialId &&
+                    item.UserId == userId,
+                cancellationToken);
+        if (annotation is null)
+        {
+            return false;
+        }
+
+        dbContext.LibraryReaderAnnotations.Remove(annotation);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
     public async Task<bool> DeleteMaterialAsync(
         Guid userId,
         Guid id,
@@ -277,24 +542,33 @@ public sealed class LibraryService(
 
         dbContext.LibraryMaterials.Remove(material);
         await dbContext.SaveChangesAsync(cancellationToken);
-        if (material.StoredFileName is not null)
+        await DeletePrivateFilesAsync(
+            userId,
+            id,
+            "deleting a material",
+            material.StoredFileName,
+            material.CoverStoredFileName);
+        return true;
+    }
+
+    public async Task<LibraryFileResponse?> GetCoverFileAsync(
+        Guid userId,
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var material = await dbContext.LibraryMaterials.AsNoTracking()
+            .SingleOrDefaultAsync(
+                item => item.Id == id && item.UserId == userId,
+                cancellationToken);
+        if (material?.CoverType != LibraryCoverType.Custom ||
+            material.CoverStoredFileName is null ||
+            material.CoverContentType is null)
         {
-            try
-            {
-                await fileStorage.DeleteAsync(userId, material.StoredFileName, cancellationToken);
-            }
-            catch (IOException exception)
-            {
-                logger.LogError(
-                    exception,
-                    "Could not remove private file for library material {MaterialId}, user {UserId}.",
-                    id,
-                    userId);
-                throw;
-            }
+            return null;
         }
 
-        return true;
+        var stream = fileStorage.OpenRead(userId, material.CoverStoredFileName);
+        return new LibraryFileResponse(stream, "cover", material.CoverContentType);
     }
 
     public async Task<LibraryFileResponse?> GetFileAsync(
@@ -661,7 +935,155 @@ public sealed class LibraryService(
             material.StoredFileName is not null,
             tagsByMaterial.GetValueOrDefault(material.Id) ?? Array.Empty<string>(),
             material.CreatedAt,
-            material.UpdatedAt)).ToArray();
+            material.UpdatedAt,
+            material.CoverType,
+            material.CoverTemplateId,
+            material.LastReadPage,
+            material.TotalPages)).ToArray();
+    }
+
+    private static LibraryReaderAnnotationResponse MapReaderAnnotation(LibraryReaderAnnotation annotation) =>
+        new(
+            annotation.Id,
+            annotation.Kind,
+            annotation.PageNumber,
+            annotation.Text,
+            annotation.BoundsJson,
+            annotation.CreatedAt,
+            annotation.UpdatedAt);
+
+    private static (string? Text, string? BoundsJson) NormalizeReaderAnnotation(
+        CreateLibraryReaderAnnotationRequest request)
+    {
+        if (!Enum.IsDefined(request.Kind))
+        {
+            throw new LibraryValidationException("The reader annotation type is not supported.");
+        }
+        if (request.PageNumber is < 1 or > 1_000_000)
+        {
+            throw new LibraryValidationException("The annotation page number is out of range.");
+        }
+
+        var text = NormalizeAnnotationText(request.Text, request.Kind != LibraryReaderAnnotationKind.Bookmark);
+        var needsBounds = request.Kind == LibraryReaderAnnotationKind.Highlight;
+        if (request.Kind != LibraryReaderAnnotationKind.Highlight &&
+            !string.IsNullOrWhiteSpace(request.BoundsJson))
+        {
+            throw new LibraryValidationException("Only text highlights can include page positions.");
+        }
+
+        return (text, NormalizeHighlightBounds(request.BoundsJson, needsBounds));
+    }
+
+    private static string? NormalizeAnnotationText(string? value, bool required)
+    {
+        var text = value?.Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            if (required)
+            {
+                throw new LibraryValidationException("Highlights and notes must include text.");
+            }
+            return null;
+        }
+        if (text.Length > 2000 ||
+            text.Any(character => char.IsControl(character) && character is not '\n' and not '\r' and not '\t'))
+        {
+            throw new LibraryValidationException("Reader annotation text must be 2,000 characters or fewer.");
+        }
+        return text;
+    }
+
+    private static string? NormalizeHighlightBounds(string? value, bool required)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            if (required)
+            {
+                throw new LibraryValidationException("A text highlight must include its page positions.");
+            }
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(value);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                throw new LibraryValidationException("Highlight positions must be a list of rectangles.");
+            }
+
+            var rectangles = new List<double[]>();
+            foreach (var rectangle in document.RootElement.EnumerateArray())
+            {
+                if (rectangles.Count == 50 ||
+                    rectangle.ValueKind != JsonValueKind.Array ||
+                    rectangle.GetArrayLength() != 4)
+                {
+                    throw new LibraryValidationException("A text highlight can include at most 50 page rectangles.");
+                }
+
+                var values = rectangle.EnumerateArray().Select(item => item.GetDouble()).ToArray();
+                var (x, y, width, height) = (values[0], values[1], values[2], values[3]);
+                if (values.Any(value => !double.IsFinite(value)) ||
+                    x < 0 || y < 0 || width <= 0 || height <= 0 ||
+                    x + width > 1.001 || y + height > 1.001)
+                {
+                    throw new LibraryValidationException("Highlight rectangles must fit within the page.");
+                }
+                rectangles.Add(values);
+            }
+
+            if (rectangles.Count == 0)
+            {
+                throw new LibraryValidationException("A text highlight must include at least one page rectangle.");
+            }
+            var normalized = JsonSerializer.Serialize(rectangles);
+            if (normalized.Length > 4000)
+            {
+                throw new LibraryValidationException("Highlight positions are too large.");
+            }
+            return normalized;
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException or FormatException)
+        {
+            throw new LibraryValidationException("Highlight positions are not valid.");
+        }
+    }
+
+    private async Task DeletePrivateFilesAsync(
+        Guid userId,
+        Guid materialId,
+        string operation,
+        params string?[] storedFileNames)
+    {
+        var failures = new List<IOException>();
+        foreach (var storedFileName in storedFileNames.Where(name => !string.IsNullOrWhiteSpace(name)).Distinct())
+        {
+            try
+            {
+                await fileStorage.DeleteAsync(userId, storedFileName!, CancellationToken.None);
+            }
+            catch (IOException exception)
+            {
+                logger.LogError(
+                    exception,
+                    "Could not remove a private file while {Operation} for library material {MaterialId}, user {UserId}.",
+                    operation,
+                    materialId,
+                    userId);
+                failures.Add(exception);
+            }
+        }
+
+        if (failures.Count == 1)
+        {
+            throw failures[0];
+        }
+        if (failures.Count > 1)
+        {
+            throw new AggregateException("Could not remove all private files for the library material.", failures);
+        }
     }
 
     private static IReadOnlyList<(string Name, string NormalizedName)> NormalizeTags(

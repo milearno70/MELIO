@@ -110,6 +110,51 @@ Authorization: Bearer {{authToken}}
 GET {{baseUrl}}/api/library/materials/{{materialId}}/content
 Authorization: Bearer {{authToken}}
 
+### Save PDF page and reading progress
+PATCH {{baseUrl}}/api/library/materials/{{materialId}}/reading-progress
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "currentPage": 2,
+  "totalPages": 12
+}
+
+### List saved PDF bookmarks, highlights, and notes
+GET {{baseUrl}}/api/library/materials/{{materialId}}/reader-annotations
+Accept: application/json
+Authorization: Bearer {{authToken}}
+
+### Save a text highlight using normalized page rectangles
+# @name createReaderAnnotation
+POST {{baseUrl}}/api/library/materials/{{materialId}}/reader-annotations
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "kind": "Highlight",
+  "pageNumber": 2,
+  "text": "Selected text from the PDF",
+  "boundsJson": "[[0.1,0.2,0.35,0.025]]"
+}
+
+###
+
+@readerAnnotationId = {{createReaderAnnotation.response.body.id}}
+
+### Update a saved personal note (use a note annotation ID)
+PUT {{baseUrl}}/api/library/materials/{{materialId}}/reader-annotations/{{readerAnnotationId}}
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "text": "Updated thought about this page."
+}
+
+### Remove a saved bookmark, highlight, or note
+DELETE {{baseUrl}}/api/library/materials/{{materialId}}/reader-annotations/{{readerAnnotationId}}
+Authorization: Bearer {{authToken}}
+
 ### Download the material
 GET {{baseUrl}}/api/library/materials/{{materialId}}/download
 Authorization: Bearer {{authToken}}

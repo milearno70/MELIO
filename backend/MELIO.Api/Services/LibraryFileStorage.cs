@@ -8,6 +8,7 @@ namespace MELIO.Api.Services;
 public sealed class LibraryFileStorage : ILibraryFileStorage
 {
     public const long MaxFileSizeBytes = 25 * 1024 * 1024;
+    public const long MaxCoverSizeBytes = 5 * 1024 * 1024;
     private const long MaxOfficeArchiveExpandedBytes = 100 * 1024 * 1024;
     private const int MaxOfficeArchiveEntries = 2048;
     private static readonly IReadOnlyDictionary<string, string> AllowedTypes =
@@ -17,6 +18,14 @@ public sealed class LibraryFileStorage : ILibraryFileStorage
             [".docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             [".pptx"] = "application/vnd.openxmlformats-officedocument.presentationml.presentation",
             [".txt"] = "text/plain",
+            [".jpg"] = "image/jpeg",
+            [".jpeg"] = "image/jpeg",
+            [".png"] = "image/png",
+            [".webp"] = "image/webp"
+        };
+    private static readonly IReadOnlyDictionary<string, string> AllowedCoverTypes =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
             [".jpg"] = "image/jpeg",
             [".jpeg"] = "image/jpeg",
             [".png"] = "image/png",
@@ -56,9 +65,40 @@ public sealed class LibraryFileStorage : ILibraryFileStorage
         IFormFile file,
         CancellationToken cancellationToken)
     {
-        if (file.Length is <= 0 or > MaxFileSizeBytes)
+        return await SaveValidatedAsync(
+            userId,
+            file,
+            AllowedTypes,
+            MaxFileSizeBytes,
+            "Files must be between 1 byte and 25 MiB.",
+            cancellationToken);
+    }
+
+    public async Task<StoredLibraryFile> SaveCoverAsync(
+        Guid userId,
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        return await SaveValidatedAsync(
+            userId,
+            file,
+            AllowedCoverTypes,
+            MaxCoverSizeBytes,
+            "Covers must be between 1 byte and 5 MiB.",
+            cancellationToken);
+    }
+
+    private async Task<StoredLibraryFile> SaveValidatedAsync(
+        Guid userId,
+        IFormFile file,
+        IReadOnlyDictionary<string, string> allowedTypes,
+        long maxSizeBytes,
+        string sizeError,
+        CancellationToken cancellationToken)
+    {
+        if (file.Length is <= 0 || file.Length > maxSizeBytes)
         {
-            throw new LibraryFileValidationException("Files must be between 1 byte and 25 MiB.");
+            throw new LibraryFileValidationException(sizeError);
         }
 
         if (string.IsNullOrWhiteSpace(file.FileName))
@@ -67,7 +107,7 @@ public sealed class LibraryFileStorage : ILibraryFileStorage
         }
 
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        if (!AllowedTypes.TryGetValue(extension, out var expectedContentType))
+        if (!allowedTypes.TryGetValue(extension, out var expectedContentType))
         {
             throw new LibraryFileValidationException("This file type is not supported.");
         }
@@ -94,9 +134,9 @@ public sealed class LibraryFileStorage : ILibraryFileStorage
                 FileOptions.Asynchronous | FileOptions.SequentialScan))
             {
                 await source.CopyToAsync(destination, cancellationToken);
-                if (destination.Length is <= 0 or > MaxFileSizeBytes)
+                if (destination.Length is <= 0 || destination.Length > maxSizeBytes)
                 {
-                    throw new LibraryFileValidationException("Files must be between 1 byte and 25 MiB.");
+                    throw new LibraryFileValidationException(sizeError);
                 }
             }
 

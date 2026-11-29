@@ -155,6 +155,86 @@ public sealed class LibraryController(ILibraryService libraryService) : Controll
         }
     }
 
+    [HttpPatch("materials/{id:guid}/cover")]
+    [EndpointSummary("Set a material cover")]
+    [EndpointDescription("Sets the default or a built-in cover on a material owned by the authenticated user and removes any prior custom cover file.")]
+    [ProducesResponseType<LibraryMaterialResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<LibraryMaterialResponse>> SetCover(
+        Guid id,
+        SetLibraryCoverRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var material = await libraryService.SetCoverAsync(userId, id, request, cancellationToken);
+            return material is null ? NotFound() : Ok(material);
+        }
+        catch (LibraryValidationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpPut("materials/{id:guid}/cover")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(LibraryFileStorage.MaxCoverSizeBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = LibraryFileStorage.MaxCoverSizeBytes + 1024 * 1024)]
+    [EndpointSummary("Upload or replace a custom material cover")]
+    [EndpointDescription("Stores a JPG, PNG, or WEBP cover outside the public web root, scoped to the authenticated user's material.")]
+    [ProducesResponseType<LibraryMaterialResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<LibraryMaterialResponse>> ReplaceCover(
+        Guid id,
+        [FromForm] ReplaceLibraryCoverRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var material = await libraryService.ReplaceCoverAsync(userId, id, request, cancellationToken);
+            return material is null ? NotFound() : Ok(material);
+        }
+        catch (LibraryFileValidationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpGet("materials/{id:guid}/cover")]
+    [EndpointSummary("Get a custom material cover")]
+    [EndpointDescription("Streams a custom cover only when its material belongs to the authenticated user.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCover(Guid id, CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var cover = await libraryService.GetCoverFileAsync(userId, id, cancellationToken);
+        if (cover is null)
+        {
+            return NotFound();
+        }
+
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        Response.Headers["Cache-Control"] = "private, no-store";
+        return new FileStreamResult(cover.Stream, cover.ContentType);
+    }
+
     [HttpPatch("materials/{id:guid}/favorite")]
     [EndpointSummary("Set a material's favorite state")]
     [EndpointDescription("Updates the favorite flag only on a material owned by the authenticated user.")]
@@ -172,6 +252,175 @@ public sealed class LibraryController(ILibraryService libraryService) : Controll
 
         var material = await libraryService.SetFavoriteAsync(userId, id, request, cancellationToken);
         return material is null ? NotFound() : Ok(material);
+    }
+
+    [HttpPatch("materials/{id:guid}/reading-progress")]
+    [EndpointSummary("Save a PDF reading position")]
+    [EndpointDescription("Stores the authenticated user's last PDF page and calculates reading progress from the total page count.")]
+    [ProducesResponseType<LibraryMaterialResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<LibraryMaterialResponse>> UpdateReadingProgress(
+        Guid id,
+        UpdateLibraryReadingProgressRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var material = await libraryService.UpdateReadingProgressAsync(
+                userId,
+                id,
+                request,
+                cancellationToken);
+            return material is null ? NotFound() : Ok(material);
+        }
+        catch (LibraryValidationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpGet("materials/{id:guid}/reader-annotations")]
+    [EndpointSummary("List saved PDF reader annotations")]
+    [EndpointDescription("Returns only the authenticated user's bookmarks, text highlights, and notes for an owned material.")]
+    [ProducesResponseType<IReadOnlyList<LibraryReaderAnnotationResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<LibraryReaderAnnotationResponse>>> GetReaderAnnotations(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var annotations = await libraryService.GetReaderAnnotationsAsync(userId, id, cancellationToken);
+            return annotations is null ? NotFound() : Ok(annotations);
+        }
+        catch (LibraryValidationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpGet("materials/{id:guid}/reader-annotations/{annotationId:guid}", Name = nameof(GetReaderAnnotation))]
+    [EndpointSummary("Get a saved PDF reader annotation")]
+    [ProducesResponseType<LibraryReaderAnnotationResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<LibraryReaderAnnotationResponse>> GetReaderAnnotation(
+        Guid id,
+        Guid annotationId,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var annotation = await libraryService.GetReaderAnnotationAsync(
+            userId,
+            id,
+            annotationId,
+            cancellationToken);
+        return annotation is null ? NotFound() : Ok(annotation);
+    }
+
+    [HttpPost("materials/{id:guid}/reader-annotations")]
+    [EndpointSummary("Create a PDF reader annotation")]
+    [EndpointDescription("Creates a user-owned bookmark, selectable-text highlight, or personal note for an owned material.")]
+    [ProducesResponseType<LibraryReaderAnnotationResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<LibraryReaderAnnotationResponse>> CreateReaderAnnotation(
+        Guid id,
+        CreateLibraryReaderAnnotationRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var annotation = await libraryService.CreateReaderAnnotationAsync(
+                userId,
+                id,
+                request,
+                cancellationToken);
+            return annotation is null
+                ? NotFound()
+                : CreatedAtAction(
+                    nameof(GetReaderAnnotation),
+                    new { id, annotationId = annotation.Id },
+                    annotation);
+        }
+        catch (LibraryValidationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpPut("materials/{id:guid}/reader-annotations/{annotationId:guid}")]
+    [EndpointSummary("Update a PDF reader note")]
+    [EndpointDescription("Updates the text of an owned personal note. Bookmarks and highlights cannot be edited.")]
+    [ProducesResponseType<LibraryReaderAnnotationResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<LibraryReaderAnnotationResponse>> UpdateReaderAnnotation(
+        Guid id,
+        Guid annotationId,
+        UpdateLibraryReaderAnnotationRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var annotation = await libraryService.UpdateReaderAnnotationAsync(
+                userId,
+                id,
+                annotationId,
+                request,
+                cancellationToken);
+            return annotation is null ? NotFound() : Ok(annotation);
+        }
+        catch (LibraryValidationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
+    [HttpDelete("materials/{id:guid}/reader-annotations/{annotationId:guid}")]
+    [EndpointSummary("Delete a PDF reader annotation")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteReaderAnnotation(
+        Guid id,
+        Guid annotationId,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var deleted = await libraryService.DeleteReaderAnnotationAsync(
+            userId,
+            id,
+            annotationId,
+            cancellationToken);
+        return deleted ? NoContent() : NotFound();
     }
 
     [HttpDelete("materials/{id:guid}")]

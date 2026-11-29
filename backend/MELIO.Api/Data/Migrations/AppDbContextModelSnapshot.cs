@@ -77,6 +77,25 @@ namespace MELIO.Api.Data.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
+                    b.Property<string>("CoverContentType")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("CoverStoredFileName")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("CoverTemplateId")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("CoverType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Default");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -90,6 +109,9 @@ namespace MELIO.Api.Data.Migrations
 
                     b.Property<bool>("IsFavorite")
                         .HasColumnType("bit");
+
+                    b.Property<int?>("LastReadPage")
+                        .HasColumnType("int");
 
                     b.Property<string>("LegacyId")
                         .HasMaxLength(100)
@@ -115,6 +137,9 @@ namespace MELIO.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("TotalPages")
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
@@ -154,6 +179,50 @@ namespace MELIO.Api.Data.Migrations
                     b.HasIndex("UserId", "TagId");
 
                     b.ToTable("LibraryMaterialTags");
+                });
+
+            modelBuilder.Entity("MELIO.Api.Models.LibraryReaderAnnotation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BoundsJson")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("PageNumber")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "MaterialId", "PageNumber");
+
+                    b.ToTable("LibraryReaderAnnotations", t =>
+                        {
+                            t.HasCheckConstraint("CK_LibraryReaderAnnotations_PageNumber", "[PageNumber] > 0");
+                        });
                 });
 
             modelBuilder.Entity("MELIO.Api.Models.LibraryTag", b =>
@@ -356,6 +425,16 @@ namespace MELIO.Api.Data.Migrations
                         .HasForeignKey("UserId", "TagId")
                         .HasPrincipalKey("UserId", "Id")
                         .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MELIO.Api.Models.LibraryReaderAnnotation", b =>
+                {
+                    b.HasOne("MELIO.Api.Models.LibraryMaterial", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "MaterialId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

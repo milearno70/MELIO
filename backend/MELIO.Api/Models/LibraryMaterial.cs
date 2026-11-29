@@ -17,6 +17,12 @@ public sealed class LibraryMaterial
     public string? StoredFileName { get; set; }
     public string? ContentType { get; set; }
     public long? FileSizeBytes { get; set; }
+    public LibraryCoverType CoverType { get; set; } = LibraryCoverType.Default;
+    public string? CoverTemplateId { get; set; }
+    public string? CoverStoredFileName { get; set; }
+    public string? CoverContentType { get; set; }
+    public int? LastReadPage { get; set; }
+    public int? TotalPages { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
