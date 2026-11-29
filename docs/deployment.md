@@ -52,18 +52,20 @@ Safe update procedure:
 
 ## Backup
 
-The API image has no sqlite3 tool, so use a throwaway container on the same volume.
-`.backup` gives a consistent copy even while the API is running.
+Use the script. It runs a throwaway container on the same volume, and `.backup`
+gives a consistent copy even while the API is running.
 
 ```bash
-mkdir -p backups
-docker run --rm -v melio_melio-data:/data -v "$PWD/backups":/backup alpine:3.20 \
-  sh -c "apk add --no-cache sqlite >/dev/null && sqlite3 /data/melio.db \".backup '/backup/melio-$(date +%F-%H%M).db'\""
-ls -la backups
+sh scripts/backup.sh
 ```
 
-The volume name is `<project>_melio-data`. Check with `docker volume ls`.
-Keep backups outside the repo. `*.db` must never be committed.
+Backups are written to `~/melio-backups` (outside the repo) as `melio-YYYY-MM-DD-HHMM.db`.
+Override with `BACKUP_DIR=/path` and `VOLUME=name`. The default volume name is
+`melio_melio-data` (check with `docker volume ls`).
+Files are owned by root because the container wrote them. Backups contain user data
+and password hashes: never commit them or share them.
+Run a backup before every update that includes a new migration.
+
 
 ## Restore
 
