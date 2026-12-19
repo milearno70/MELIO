@@ -42,7 +42,7 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ASPNETCORE_URLS: http://+:5030
       Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env}
-      ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=MELIO;User Id=sa;Password=$${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False;MultipleActiveResultSets=True"
+      ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=MELIO;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False;MultipleActiveResultSets=True"
       Cors__AllowedOrigins__0: ${MELIO_FRONTEND_ORIGIN:-http://localhost:5500}
       LibraryStorage__RootPath: /data/library
     volumes:
