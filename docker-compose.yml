@@ -9,7 +9,6 @@ services:
       - "127.0.0.1:1433:1433"
     volumes:
       - melio-sql-data:/var/opt/mssql
-      - ./backups:/var/opt/mssql/backup
     healthcheck:
       test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" -b >/dev/null"]
       interval: 10s
@@ -25,7 +24,7 @@ services:
       target: migrate
     command:
       - "--connection"
-      - "Server=sqlserver;Database=MELIO;User Id=sa;Password=$${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False;MultipleActiveResultSets=True"
+      - "Server=sqlserver;Database=MELIO;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False;MultipleActiveResultSets=True"
     environment:
       Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env}
       ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=MELIO;User Id=sa;Password=$${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False;MultipleActiveResultSets=True"
@@ -40,7 +39,7 @@ services:
       dockerfile: docker/api.Dockerfile
       target: final
     environment:
-      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ASPNETCORE_URLS: http://+:5030
       Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env}
       ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=MELIO;User Id=sa;Password=$${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False;MultipleActiveResultSets=True"
