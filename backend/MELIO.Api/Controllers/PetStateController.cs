@@ -31,7 +31,18 @@ public sealed class PetStateController(AppDbContext db) : ControllerBase
         if (!TryUser(out var userId)) return Unauthorized();
         if (state.ValueKind != JsonValueKind.Object ||
             !state.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String ||
-            string.IsNullOrWhiteSpace(name.GetString()) || name.GetString()!.Trim().Length > 20)
+            string.IsNullOrWhiteSpace(name.GetString()) || name.GetString()!.Trim().Length > 20 ||
+            !HasBoundedInteger(state, "happiness", 0, 100) ||
+            !HasBoundedInteger(state, "energy", 0, 100) ||
+            !HasBoundedInteger(state, "xp", 0, 99) ||
+            !HasBoundedInteger(state, "level", 1, 999) ||
+            !HasBoundedInteger(state, "treats", 0, 99) ||
+            !HasBoundedInteger(state, "feedCount", 0, 9999) ||
+            !state.TryGetProperty("look", out var look) || look.ValueKind != JsonValueKind.Object ||
+            !state.TryGetProperty("awardedFocusSessionIds", out var awarded) || awarded.ValueKind != JsonValueKind.Array ||
+            awarded.GetArrayLength() > 2000 ||
+            !state.TryGetProperty("claimedRewards", out var rewards) || rewards.ValueKind != JsonValueKind.Array ||
+            rewards.GetArrayLength() > 100)
             return BadRequest(new { message = "Pet state is invalid." });
 
         var json = JsonSerializer.Serialize(state, JsonOptions);
@@ -43,6 +54,7 @@ public sealed class PetStateController(AppDbContext db) : ControllerBase
             db.UserPetStates.Add(item);
         }
         item.StateJson = json;
+        item.AdoptionDeferred = false;
         item.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
         return Content(item.StateJson, "application/json");
@@ -78,6 +90,12 @@ public sealed class PetStateController(AppDbContext db) : ControllerBase
         await db.SaveChangesAsync(ct);
         return NoContent();
     }
+
+    private static bool HasBoundedInteger(JsonElement element, string property, int minimum, int maximum) =>
+        element.TryGetProperty(property, out var value) &&
+        value.ValueKind == JsonValueKind.Number &&
+        value.TryGetInt32(out var number) &&
+        number >= minimum && number <= maximum;
 
     private bool TryUser(out Guid id) => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out id);
 }
