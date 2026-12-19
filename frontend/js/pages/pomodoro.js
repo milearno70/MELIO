@@ -189,7 +189,7 @@ function formatElapsed(totalSeconds) {
   return minutes ? `${minutes} min` : `${remainder} sec`;
 }
 
-function initializePomodoro(root, currentUser) {
+async function initializePomodoro(root, currentUser) {
   const page = root.querySelector(".pomodoro-page");
   initializeMusicPlayer(page, currentUser);
   const focusCard = page.querySelector(".focus-card");
@@ -198,7 +198,7 @@ function initializePomodoro(root, currentUser) {
   const buddyStage = page.querySelector("[data-buddy-stage]");
   const buddyName = page.querySelector("[data-buddy-name]");
   const buddyStatus = page.querySelector("[data-buddy-status]");
-  let petState = readPetState(currentUser);
+  let petState = await readPetState(currentUser);
   let buddyAvatar = null;
   if (petState) {
     buddyCard.hidden = false;
@@ -612,7 +612,7 @@ function initializePomodoro(root, currentUser) {
     fullscreenButton.setAttribute("aria-pressed", String(active));
   }
 
-  function completeTimer() {
+  async function completeTimer() {
     stopInterval();
     const completedMode = timer.mode;
     const completedSessionId = timer.activeSession?.id;
@@ -626,7 +626,19 @@ function initializePomodoro(root, currentUser) {
     }
 
     if (completedMode === "focus" && completedSessionId && petState) {
-      const award = awardFocusSessionXp(currentUser, completedSessionId);
+      let award;
+      try {
+        award = await awardFocusSessionXp(currentUser, completedSessionId);
+      } catch (error) {
+        console.error("MELIO could not save the study buddy XP award.", error);
+        completionRetryAt = Date.now() + 5000;
+        status.textContent = `Your session is saved, but ${petState.name}’s XP could not sync. Retrying shortly.`;
+        render();
+        window.setTimeout(() => {
+          if (timer.state === "running" && timer.endsAt !== null) tick();
+        }, 5000);
+        return;
+      }
       if (award.status === "save-failed") {
         completionRetryAt = Date.now() + 5000;
         status.textContent = `Your session is saved, but ${petState.name}’s XP could not be saved. Retrying shortly.`;
