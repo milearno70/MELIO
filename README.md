@@ -1,0 +1,59 @@
+# MELIO
+
+MELIO is a student study workspace built with a static HTML/CSS/Vanilla JavaScript frontend and an ASP.NET Core 10 Web API backed by SQL Server and Entity Framework Core.
+
+## Current application modules
+
+- Account registration, login, JWT authentication, and authenticated profile lookup.
+- Dashboard and task CRUD.
+- Pomodoro timer, study-session recording, daily study goals, and activity summaries.
+- Personal library with collections, tags, reading status, favorites, file uploads, covers, reader progress, and annotations.
+- Notes, study buddy/pet, appearance preferences, and notification preferences currently have browser-local persistence in the frontend. They are not yet synchronized through the API between devices.
+
+## Requirements
+
+- .NET SDK 10.0
+- SQL Server 2022 or a compatible SQL Server instance
+- Node.js 22+ (for JavaScript syntax checks only; the frontend has no build step)
+- A modern browser
+
+## Backend setup (Windows)
+
+1. Create a database named `MELIO` in SQL Server, or allow EF Core migrations to create its schema.
+2. Configure the connection string with .NET user-secrets:
+
+   ```powershell
+   cd backend/MELIO.Api
+   dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=MELIO;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True"
+   dotnet user-secrets set "Jwt:Key" "<a-random-secret-at-least-32-bytes>"
+   dotnet user-secrets set "Cors:AllowedOrigins:0" "http://localhost:5500"
+   ```
+
+3. Apply migrations and start the API:
+
+   ```powershell
+   dotnet tool install --global dotnet-ef --version 10.0.13
+   dotnet ef database update
+   dotnet run
+   ```
+
+The API uses SQL Server. Do not use SQLite connection strings with this project.
+
+## Frontend setup
+
+Serve the `frontend` directory from a local static web server. The default local API URL is `https://localhost:7259`; update `frontend/js/config.js` if your ASP.NET Core HTTPS launch URL differs. The configured frontend origin must match one of the API's `Cors:AllowedOrigins` entries.
+
+## Build checks
+
+GitHub Actions restores and builds the .NET 10 API and checks the syntax of all application JavaScript modules. Automated .NET integration tests are not present yet; the workflow reports this explicitly rather than pretending tests ran.
+
+## Important release gaps
+
+Before calling this production-ready, complete and verify:
+- Move notes, pet state, and account preferences from browser-only storage to authenticated SQL Server APIs.
+- Add automated API and browser end-to-end tests (registration/login, task ownership, study sessions, library upload/download, and cross-user isolation).
+- Add production deployment configuration with HTTPS, a persistent library-file volume, database backups, and environment-specific CORS origins.
+- Run the application against a real SQL Server instance and verify all EF Core migrations on a clean database and an existing database backup.
+- Define password reset delivery and notification delivery; the current UI preferences are not a delivery service.
+
+Never commit secrets, production JWT keys, database passwords, user data, or uploaded library files.
