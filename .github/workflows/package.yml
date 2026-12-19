@@ -1,0 +1,26 @@
+name: MELIO source package
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create clean source archive
+        run: |
+          zip -q -r MELIO-main.zip . \
+            -x "./.git/*" "*/.git/*" "./.env" "./backups/*" \
+               "*/bin/*" "*/obj/*" "*/node_modules/*" "*/.vs/*"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MELIO-main-source
+          path: MELIO-main.zip
+          if-no-files-found: error
+          retention-days: 14
