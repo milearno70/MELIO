@@ -1,4 +1,5 @@
-import { readStoredData, writeStoredData } from "../core/storage.js";
+import { readStoredData } from "../core/storage.js";
+import { apiRequest } from "../api.js";
 import { startAppPage } from "../core/page-shell.js";
 
 const STORAGE_KEY = "study-notes";
@@ -57,7 +58,7 @@ function normalizeNotes(value) {
     }));
 }
 
-function initializeNotes(root) {
+async function initializeNotes(root) {
   const page = root.querySelector(".notes-page");
   const list = page.querySelector("[data-note-list]");
   const editor = page.querySelector("[data-note-editor]");
@@ -70,7 +71,31 @@ function initializeNotes(root) {
   const status = page.querySelector("[data-save-status]");
   const tagList = page.querySelector("[data-note-tags]");
   const tagInput = page.querySelector("[data-new-tag]");
-  let notes = normalizeNotes(readStoredData(STORAGE_KEY, null));
+  let notes;
+  try {
+    notes = normalizeNotes(await apiRequest("/api/notes"));
+    if (notes.length === 0) {
+      const legacy = readStoredData(STORAGE_KEY, []);
+      if (Array.isArray(legacy) && legacy.length) {
+        for (const oldNote of normalizeNotes(legacy)) {
+          const migrated = { ...oldNote, id: crypto.randomUUID() };
+          await apiRequest(`/api/notes/${migrated.id}`, {
+            method: "PUT",
+            body: JSON.stringify({ title: migrated.title, subject: migrated.subject, content: migrated.content, tags: migrated.tags, pinned: migrated.pinned })
+          });
+          notes.push(migrated);
+        }
+      }
+    }
+  } catch (error) {
+    console.error("MELIO could not load notes from the server.", error);
+    status.textContent = "Your notebook could not be loaded from the server. Check your connection and reload.";
+    status.dataset.state = "error";
+    list.replaceChildren();
+    editor.hidden = true;
+    emptyState.hidden = false;
+    return;
+  }
   let selectedId = notes.find((note) => note.pinned)?.id || notes[0]?.id || null;
 
   function getSelectedNote() {
@@ -179,7 +204,7 @@ function initializeNotes(root) {
     titleInput.value = note.title;
     subjectInput.value = note.subject;
     contentInput.value = note.content;
-    status.textContent = "Saved in this browser";
+    status.textContent = "Saved to your MELIO account";
     status.dataset.state = "saved";
     updatePinButton(note);
     renderTags(note);
@@ -190,19 +215,38 @@ function initializeNotes(root) {
     renderEditor();
   }
 
+  let saveTimer;
   function saveNote(note) {
     note.updatedAt = Date.now();
-    status.textContent = "Saving…";
+    status.textContent = "Saving to MELIO…";
     status.dataset.state = "saving";
-    const saved = writeStoredData(STORAGE_KEY, notes);
-    status.textContent = saved ? "Saved in this browser" : "Could not save this note";
-    status.dataset.state = saved ? "saved" : "error";
     renderList();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      try {
+        await apiRequest(`/api/notes/${note.id}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            title: note.title || "Untitled note",
+            subject: note.subject,
+            content: note.content,
+            tags: note.tags,
+            pinned: note.pinned
+          })
+        });
+        status.textContent = "Saved to your MELIO account";
+        status.dataset.state = "saved";
+      } catch (error) {
+        console.error("MELIO could not save a note.", error);
+        status.textContent = "Could not sync this note. Your changes remain on screen; retry by editing.";
+        status.dataset.state = "error";
+      }
+    }, 400);
   }
 
   function createNote() {
     const note = {
-      id: `note-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      id: crypto.randomUUID(),
       title: "Untitled note",
       subject: "Other",
       content: "",
@@ -218,13 +262,22 @@ function initializeNotes(root) {
     titleInput.select();
   }
 
-  function deleteSelectedNote() {
+  async function deleteSelectedNote() {
     const note = getSelectedNote();
     if (!note || !window.confirm(`Delete “${note.title || "Untitled note"}” from your notebook?`)) return;
     notes = notes.filter((item) => item.id !== note.id);
     selectedId = notes.find((item) => item.pinned)?.id || notes[0]?.id || null;
-    const saved = writeStoredData(STORAGE_KEY, notes);
-    status.dataset.state = saved ? "saved" : "error";
+    clearTimeout(saveTimer);
+    try {
+      await apiRequest(`/api/notes/${note.id}`, { method: "DELETE" });
+      status.textContent = "Note deleted";
+      status.dataset.state = "saved";
+    } catch (error) {
+      console.error("MELIO could not delete the note.", error);
+      notes.push(note);
+      status.textContent = "Could not delete this note";
+      status.dataset.state = "error";
+    }
     render();
   }
 
