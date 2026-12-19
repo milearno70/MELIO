@@ -63,4 +63,20 @@ BEGIN
         CONSTRAINT DF_UserPreferences_ProfileJson DEFAULT N'{}';
 END;
 
+IF OBJECT_ID(N'dbo.__EFMigrationsHistory', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.__EFMigrationsHistory
+    (
+        MigrationId nvarchar(150) NOT NULL CONSTRAINT PK___EFMigrationsHistory PRIMARY KEY,
+        ProductVersion nvarchar(32) NOT NULL
+    );
+END;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory
+               WHERE MigrationId = N'20261219120000_AddAccountWorkspaceData')
+BEGIN
+    INSERT INTO dbo.__EFMigrationsHistory (MigrationId, ProductVersion)
+    VALUES (N'20261219120000_AddAccountWorkspaceData', N'10.0.13');
+END;
+
 COMMIT TRANSACTION;
