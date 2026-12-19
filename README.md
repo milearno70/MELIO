@@ -39,6 +39,14 @@ MELIO is a student study workspace built with a static HTML/CSS/Vanilla JavaScri
 
 The API uses SQL Server. Do not use SQLite connection strings with this project.
 
+Apply the additive workspace-data migration to the existing database before starting the updated API:
+
+```powershell
+sqlcmd -S localhost -d MELIO -E -b -i ../../database/migrations/20261219_AddAccountWorkspaceData.sql
+```
+
+If you use SSMS, open and execute `database/migrations/20261219_AddAccountWorkspaceData.sql` against the `MELIO` database. The script creates the Notes, Pet state, and Preferences tables and can be re-run safely. It assumes the existing core `dbo.Users` table and the existing MELIO schema are already present.
+
 ## Frontend setup
 
 Serve the `frontend` directory from a local static web server. The default local API URL is `https://localhost:7259`; update `frontend/js/config.js` if your ASP.NET Core HTTPS launch URL differs. The configured frontend origin must match one of the API's `Cors:AllowedOrigins` entries.
@@ -50,10 +58,9 @@ GitHub Actions restores and builds the .NET 10 API and checks the syntax of all 
 ## Important release gaps
 
 Before calling this production-ready, complete and verify:
-- Move notes, pet state, and account preferences from browser-only storage to authenticated SQL Server APIs.
 - Add automated API and browser end-to-end tests (registration/login, task ownership, study sessions, library upload/download, and cross-user isolation).
 - Add production deployment configuration with HTTPS, a persistent library-file volume, database backups, and environment-specific CORS origins.
-- Run the application against a real SQL Server instance and verify all EF Core migrations on a clean database and an existing database backup.
+- Run the application against a real SQL Server instance and verify the core schema plus the additive workspace-data SQL migration on a clean database and an existing database backup.
 - Define password reset delivery and notification delivery; the current UI preferences are not a delivery service.
 
 Never commit secrets, production JWT keys, database passwords, user data, or uploaded library files.
