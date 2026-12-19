@@ -110,10 +110,17 @@ export async function awardFocusSessionXp(currentUser, sessionId) {
   return { status: "awarded", pet: updatedState };
 }
 
-export function hasDeferredPetAdoption(currentUser) {
-  return readStoredData(userScopedKey(ADOPTION_DISMISSED_KEY, currentUser), false) === true;
+export async function hasDeferredPetAdoption(currentUser) {
+  userScopedKey(ADOPTION_DISMISSED_KEY, currentUser);
+  const result = await apiRequest("/api/pet/adoption-deferred");
+  return result?.deferred === true;
 }
 
-export function deferPetAdoption(currentUser) {
-  return writeStoredData(userScopedKey(ADOPTION_DISMISSED_KEY, currentUser), true);
+export async function deferPetAdoption(currentUser) {
+  userScopedKey(ADOPTION_DISMISSED_KEY, currentUser);
+  await apiRequest("/api/pet/adoption-deferred", {
+    method: "PUT",
+    body: JSON.stringify({ deferred: true })
+  });
+  return true;
 }
