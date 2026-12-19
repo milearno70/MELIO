@@ -24,8 +24,14 @@ public sealed class PreferencesController(AppDbContext db) : ControllerBase
             return Ok(new { profile = new { name = account?.Name ?? "", email = account?.Email ?? "" }, appearance = new { theme = "paper", textSize = "standard", reduceMotion = false },
             notifications = new { taskReminders = true, studyNudges = true, rewardUpdates = true } });
         }
+        var storedProfile = JsonSerializer.Deserialize<JsonElement>(item.ProfileJson);
+        var storedName = storedProfile.ValueKind == JsonValueKind.Object &&
+            storedProfile.TryGetProperty("name", out var storedNameValue)
+            ? storedNameValue.GetString()
+            : null;
+        var accountDetails = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == userId, ct);
         return Ok(new {
-            profile = JsonSerializer.Deserialize<JsonElement>(item.ProfileJson),
+            profile = new { name = string.IsNullOrWhiteSpace(storedName) ? accountDetails?.Name ?? "" : storedName, email = accountDetails?.Email ?? "" },
             appearance = JsonSerializer.Deserialize<JsonElement>(item.AppearanceJson),
             notifications = JsonSerializer.Deserialize<JsonElement>(item.NotificationsJson)
         });
@@ -46,8 +52,13 @@ public sealed class PreferencesController(AppDbContext db) : ControllerBase
         var notifications = request.Notifications;
         var theme = appearance.TryGetProperty("theme", out var themeValue) ? themeValue.GetString() : null;
         var textSize = appearance.TryGetProperty("textSize", out var sizeValue) ? sizeValue.GetString() : null;
-        if (theme is not ("paper" or "rose" or "mint") || textSize is not ("standard" or "large"))
-            return BadRequest(new { message = "Appearance preferences are not supported." });
+        if (theme is not ("paper" or "rose" or "mint") || textSize is not ("standard" or "large") ||
+            !appearance.TryGetProperty("reduceMotion", out var reduceMotion) ||
+            reduceMotion.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
+            !HasBoolean(notifications, "taskReminders") ||
+            !HasBoolean(notifications, "studyNudges") ||
+            !HasBoolean(notifications, "rewardUpdates"))
+            return BadRequest(new { message = "Appearance or notification preferences are not supported." });
         var profileJson = JsonSerializer.Serialize(new { name = profileName.Trim(), email = profileEmail?.Trim() ?? string.Empty });
         var appearanceJson = JsonSerializer.Serialize(appearance);
         var notificationsJson = JsonSerializer.Serialize(notifications);
@@ -68,6 +79,10 @@ public sealed class PreferencesController(AppDbContext db) : ControllerBase
         await db.SaveChangesAsync(ct);
         return Ok(new { profile = JsonSerializer.Deserialize<JsonElement>(profileJson), appearance, notifications });
     }
+
+    private static bool HasBoolean(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) &&
+        value.ValueKind is JsonValueKind.True or JsonValueKind.False;
 
     private bool TryUser(out Guid id) => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out id);
 }
