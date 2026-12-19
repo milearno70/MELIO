@@ -1,5 +1,6 @@
 import { DEFAULT_PET_LOOK } from "../components/pet-avatar.js";
 import { readStoredData, writeStoredData } from "./storage.js";
+import { apiRequest } from "../api.js";
 
 const PET_STATE_KEY = "pet-rewards-state";
 const ADOPTION_DISMISSED_KEY = "pet-adoption-dismissed";
@@ -62,23 +63,32 @@ export function createNewPetState(name, look) {
   });
 }
 
-export function readPetState(currentUser) {
-  return normalizePetState(readStoredData(userScopedKey(PET_STATE_KEY, currentUser), null));
+export async function readPetState(currentUser) {
+  const legacyKey = userScopedKey(PET_STATE_KEY, currentUser);
+  const remote = await apiRequest("/api/pet/state");
+  if (remote) return normalizePetState(remote);
+  const legacy = normalizePetState(readStoredData(legacyKey, null));
+  if (legacy) {
+    await savePetState(currentUser, legacy);
+    return legacy;
+  }
+  return null;
 }
 
-export function savePetState(currentUser, state) {
+export async function savePetState(currentUser, state) {
   const normalized = normalizePetState(state);
   if (!normalized) throw new TypeError("Cannot save an invalid pet state.");
-  return writeStoredData(userScopedKey(PET_STATE_KEY, currentUser), normalized);
+  await apiRequest("/api/pet/state", { method: "PUT", body: JSON.stringify(normalized) });
+  return true;
 }
 
-export function awardFocusSessionXp(currentUser, sessionId) {
+export async function awardFocusSessionXp(currentUser, sessionId) {
   if (typeof sessionId !== "string" || !sessionId.trim()) {
     throw new TypeError("A completed focus session requires an id.");
   }
 
   const id = sessionId.trim();
-  const state = readPetState(currentUser);
+  const state = await readPetState(currentUser);
   if (!state) return { status: "no-pet" };
   if (state.awardedFocusSessionIds.includes(id)) {
     return { status: "already-awarded", pet: state };
@@ -96,7 +106,7 @@ export function awardFocusSessionXp(currentUser, sessionId) {
       : `${state.name} is proud of your focus. +${FOCUS_SESSION_XP} XP.`
   };
 
-  if (!savePetState(currentUser, updatedState)) return { status: "save-failed" };
+  await savePetState(currentUser, updatedState);
   return { status: "awarded", pet: updatedState };
 }
 
