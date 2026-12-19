@@ -64,7 +64,7 @@ export function startAppPage({ templateId, activePage, pageName, initialize }) {
     }
 
     await mountAppShell({ root, contentTemplate, activePage, currentUser });
-    initialize(root, currentUser);
+    await initialize(root, currentUser);
   }
 
   startPage().catch((error) => showStartupError(root, name, error, startPage));
