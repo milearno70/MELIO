@@ -33,6 +33,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
         var petState = modelBuilder.Entity<UserPetState>();
         petState.HasKey(entity => entity.UserId);
+        petState.Property(entity => entity.AdoptionDeferred).IsRequired().HasDefaultValue(false);
         petState.Property(entity => entity.StateJson).IsRequired().HasMaxLength(30000);
         petState.Property(entity => entity.UpdatedAt).IsRequired();
         petState.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId).OnDelete(DeleteBehavior.Cascade);
