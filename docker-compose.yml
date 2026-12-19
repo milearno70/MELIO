@@ -1,0 +1,71 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - melio-sql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" -b >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+      target: migrate
+    command:
+      - "--connection"
+      - "Server=sqlserver;Database=MELIO;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False;MultipleActiveResultSets=True"
+    environment:
+      Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env}
+      ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=MELIO;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False;MultipleActiveResultSets=True"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+      target: final
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_URLS: http://+:5030
+      Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env}
+      ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=MELIO;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False;MultipleActiveResultSets=True"
+      Cors__AllowedOrigins__0: ${MELIO_FRONTEND_ORIGIN:-http://localhost:5500}
+      LibraryStorage__RootPath: /data/library
+    volumes:
+      - melio-library-data:/data/library
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    expose:
+      - "5030"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    ports:
+      - "5500:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  melio-sql-data:
+  melio-library-data:
