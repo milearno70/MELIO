@@ -1,18 +1,30 @@
+using MELIO.Api.Data;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace MELIO.Api.Controllers;
 
+[AllowAnonymous]
 [ApiController]
-[Route("api/[controller]")]
-public class HealthController : ControllerBase
+[Route("api/health")]
+public sealed class HealthController(AppDbContext db) : ControllerBase
 {
     [HttpGet]
-    public IActionResult Get()
+    public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
-        return Ok(new
+        try
         {
-            status = "Healthy",
-            application = "MELIO API"
-        });
+            var canConnect = await db.Database.CanConnectAsync(cancellationToken);
+            return canConnect
+                ? Ok(new { status = "healthy", database = "connected" })
+                : StatusCode(StatusCodes.Status503ServiceUnavailable,
+                    new { status = "degraded", database = "unavailable" });
+        }
+        catch (Exception)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { status = "degraded", database = "unavailable" });
+        }
     }
 }

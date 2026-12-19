@@ -1,0 +1,52 @@
+@baseUrl = https://localhost:7259
+@token = replace-with-a-development-access-token
+@sessionId = 3d9e3dd6-a458-4497-8fd5-343f9b37a9c2
+
+### List the signed-in user's study sessions
+GET {{baseUrl}}/api/study-sessions?limit=100
+Authorization: Bearer {{token}}
+
+### Read a session belonging to the signed-in user
+GET {{baseUrl}}/api/study-sessions/{{sessionId}}
+Authorization: Bearer {{token}}
+
+### Create a completed focus session (repeating the request is idempotent)
+POST {{baseUrl}}/api/study-sessions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "id": "{{sessionId}}",
+  "type": "Focus",
+  "subject": "Programming",
+  "taskId": null,
+  "startedAt": "2026-11-27T10:00:00Z",
+  "endedAt": "2026-11-27T10:25:00Z",
+  "focusedSeconds": 1500,
+  "completed": true,
+  "skipped": false,
+  "focusNotes": "Review the API flow",
+  "distractionNotes": null
+}
+
+### Read daily and weekly statistics
+GET {{baseUrl}}/api/study-sessions/summary?days=7
+Authorization: Bearer {{token}}
+
+### Save a 2-hour daily goal
+PUT {{baseUrl}}/api/study-sessions/daily-goal
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "dailyGoalMinutes": 120
+}
+
+### Validation error: unsupported goal increment
+PUT {{baseUrl}}/api/study-sessions/daily-goal
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "dailyGoalMinutes": 122
+}
