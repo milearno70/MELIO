@@ -14,7 +14,7 @@ BEGIN
         UserId uniqueidentifier NOT NULL,
         Title nvarchar(100) NOT NULL,
         Subject nvarchar(40) NOT NULL,
-        Content nvarchar(10000) NOT NULL,
+        Content nvarchar(max) NOT NULL,
         TagsJson nvarchar(4000) NOT NULL CONSTRAINT DF_StudyNotes_TagsJson DEFAULT N'[]',
         IsPinned bit NOT NULL CONSTRAINT DF_StudyNotes_IsPinned DEFAULT 0,
         CreatedAt datetimeoffset NOT NULL,
