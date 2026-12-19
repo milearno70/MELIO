@@ -24,7 +24,7 @@ function isFocusSession(session) {
   return session.type === "Focus" || session.mode === "focus";
 }
 
-function initializePetBuddy(root, currentUser) {
+async function initializePetBuddy(root, currentUser) {
   const card = root.querySelector(".dashboard-card--buddy");
   if (!card) return;
 
@@ -47,8 +47,9 @@ function initializePetBuddy(root, currentUser) {
     });
   });
 
-  card.querySelector("[data-buddy-later]").addEventListener("click", () => {
-    if (!deferPetAdoption(currentUser)) {
+  card.querySelector("[data-buddy-later]").addEventListener("click", async () => {
+    try { await deferPetAdoption(currentUser); } catch (error) {
+      console.error("MELIO could not save the pet adoption preference.", error);
       error.textContent = "We couldn’t save your choice. Please try again.";
       error.hidden = false;
       return;
@@ -56,9 +57,19 @@ function initializePetBuddy(root, currentUser) {
     showState("deferred");
   });
 
-  const pet = readPetState(currentUser);
+  let pet;
+  let deferredChoice = false;
+  try {
+    [pet, deferredChoice] = await Promise.all([readPetState(currentUser), hasDeferredPetAdoption(currentUser)]);
+  } catch (error) {
+    console.error("MELIO could not load the study buddy.", error);
+    showState("invite");
+    error.textContent = "Your study buddy could not be loaded. Refresh to retry.";
+    error.hidden = false;
+    return;
+  }
   if (!pet) {
-    showState(hasDeferredPetAdoption(currentUser) ? "deferred" : "invite");
+    showState(deferredChoice ? "deferred" : "invite");
     return;
   }
 
@@ -88,7 +99,7 @@ export async function initializeDashboard(root, currentUser) {
   const greeting = root.querySelector("#dashboard-title");
   greeting.textContent = `Haii, ${currentUser.name}!`;
 
-  initializePetBuddy(root, currentUser);
+  await initializePetBuddy(root, currentUser);
   initializeStudySummary(root, currentUser);
 
   root.querySelectorAll("[data-dashboard-icon]").forEach((element) => {
