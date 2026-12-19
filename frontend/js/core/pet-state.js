@@ -111,9 +111,14 @@ export async function awardFocusSessionXp(currentUser, sessionId) {
 }
 
 export async function hasDeferredPetAdoption(currentUser) {
-  userScopedKey(ADOPTION_DISMISSED_KEY, currentUser);
+  const legacyKey = userScopedKey(ADOPTION_DISMISSED_KEY, currentUser);
   const result = await apiRequest("/api/pet/adoption-deferred");
-  return result?.deferred === true;
+  if (result?.deferred === true) return true;
+  if (readStoredData(legacyKey, false) === true) {
+    await deferPetAdoption(currentUser);
+    return true;
+  }
+  return false;
 }
 
 export async function deferPetAdoption(currentUser) {
