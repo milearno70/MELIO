@@ -216,15 +216,17 @@ async function initializeNotes(root) {
   }
 
   let saveTimer;
+  let saveQueue = Promise.resolve();
   function saveNote(note) {
     note.updatedAt = Date.now();
     status.textContent = "Saving to MELIO…";
     status.dataset.state = "saving";
     renderList();
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(async () => {
-      try {
-        await apiRequest(`/api/notes/${note.id}`, {
+    saveTimer = setTimeout(() => {
+      saveQueue = saveQueue.then(async () => {
+        try {
+          await apiRequest(`/api/notes/${note.id}`, {
           method: "PUT",
           body: JSON.stringify({
             title: note.title || "Untitled note",
@@ -234,13 +236,14 @@ async function initializeNotes(root) {
             pinned: note.pinned
           })
         });
-        status.textContent = "Saved to your MELIO account";
-        status.dataset.state = "saved";
-      } catch (error) {
-        console.error("MELIO could not save a note.", error);
-        status.textContent = "Could not sync this note. Your changes remain on screen; retry by editing.";
-        status.dataset.state = "error";
-      }
+          status.textContent = "Saved to your MELIO account";
+          status.dataset.state = "saved";
+        } catch (error) {
+          console.error("MELIO could not save a note.", error);
+          status.textContent = "Could not sync this note. Your changes remain on screen; retry by editing.";
+          status.dataset.state = "error";
+        }
+      });
     }, 400);
   }
 
@@ -268,11 +271,18 @@ async function initializeNotes(root) {
     notes = notes.filter((item) => item.id !== note.id);
     selectedId = notes.find((item) => item.pinned)?.id || notes[0]?.id || null;
     clearTimeout(saveTimer);
+    await saveQueue;
     try {
       await apiRequest(`/api/notes/${note.id}`, { method: "DELETE" });
       status.textContent = "Note deleted";
       status.dataset.state = "saved";
     } catch (error) {
+      if (error?.status === 404) {
+        status.textContent = "Note deleted";
+        status.dataset.state = "saved";
+        render();
+        return;
+      }
       console.error("MELIO could not delete the note.", error);
       notes.push(note);
       status.textContent = "Could not delete this note";
