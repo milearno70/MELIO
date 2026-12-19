@@ -6,6 +6,9 @@ namespace MELIO.Api.Data;
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
+    public DbSet<StudyNote> StudyNotes => Set<StudyNote>();
+    public DbSet<UserPetState> UserPetStates => Set<UserPetState>();
+    public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
     public DbSet<StudySession> StudySessions => Set<StudySession>();
     public DbSet<LibraryMaterial> LibraryMaterials => Set<LibraryMaterial>();
@@ -16,6 +19,31 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+
+        var note = modelBuilder.Entity<StudyNote>();
+        note.HasKey(entity => entity.Id);
+        note.Property(entity => entity.Title).IsRequired().HasMaxLength(100);
+        note.Property(entity => entity.Subject).IsRequired().HasMaxLength(40);
+        note.Property(entity => entity.Content).IsRequired().HasMaxLength(10000);
+        note.Property(entity => entity.TagsJson).IsRequired().HasMaxLength(4000);
+        note.Property(entity => entity.CreatedAt).IsRequired();
+        note.Property(entity => entity.UpdatedAt).IsRequired();
+        note.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId).OnDelete(DeleteBehavior.Cascade);
+        note.HasIndex(entity => new { entity.UserId, entity.IsPinned, entity.UpdatedAt });
+
+        var petState = modelBuilder.Entity<UserPetState>();
+        petState.HasKey(entity => entity.UserId);
+        petState.Property(entity => entity.StateJson).IsRequired().HasMaxLength(30000);
+        petState.Property(entity => entity.UpdatedAt).IsRequired();
+        petState.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId).OnDelete(DeleteBehavior.Cascade);
+
+        var preference = modelBuilder.Entity<UserPreference>();
+        preference.HasKey(entity => entity.UserId);
+        preference.Property(entity => entity.AppearanceJson).IsRequired().HasMaxLength(2000);
+        preference.Property(entity => entity.NotificationsJson).IsRequired().HasMaxLength(2000);
+        preference.Property(entity => entity.UpdatedAt).IsRequired();
+        preference.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId).OnDelete(DeleteBehavior.Cascade);
+
         var user = modelBuilder.Entity<User>();
         user.HasKey(entity => entity.Id);
         user.Property(entity => entity.Name).IsRequired().HasMaxLength(100);
