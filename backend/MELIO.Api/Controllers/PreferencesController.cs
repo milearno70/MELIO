@@ -57,15 +57,8 @@ public sealed class PreferencesController(AppDbContext db) : ControllerBase
         var account = await db.Users.SingleOrDefaultAsync(x => x.Id == userId, ct);
         if (account is null) return Unauthorized();
         account.Name = profileName.Trim();
-        if (!string.IsNullOrWhiteSpace(profileEmail))
-        {
-            var normalizedEmail = profileEmail.Trim();
-            if (!System.Net.Mail.MailAddress.TryCreate(normalizedEmail, out _))
-                return BadRequest(new { message = "Enter a valid email address." });
-            var duplicate = await db.Users.AnyAsync(x => x.Id != userId && x.Email == normalizedEmail, ct);
-            if (duplicate) return Conflict(new { message = "This email address is already in use." });
-            account.Email = normalizedEmail;
-        }
+        if (!string.Equals(profileEmail?.Trim(), account.Email, StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { message = "Email changes require a separate verified account flow and cannot be changed in Settings." });
         var item = await db.UserPreferences.SingleOrDefaultAsync(x => x.UserId == userId, ct);
         if (item is null) { item = new UserPreference { UserId = userId }; db.UserPreferences.Add(item); }
         item.ProfileJson = profileJson;
