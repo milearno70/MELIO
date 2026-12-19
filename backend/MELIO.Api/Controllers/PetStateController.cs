@@ -48,6 +48,26 @@ public sealed class PetStateController(AppDbContext db) : ControllerBase
         return Content(item.StateJson, "application/json");
     }
 
+    [HttpGet("adoption-deferred")]
+    public async Task<IActionResult> GetAdoptionDeferred(CancellationToken ct)
+    {
+        if (!TryUser(out var userId)) return Unauthorized();
+        var item = await db.UserPetStates.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == userId, ct);
+        return Ok(new { deferred = item?.AdoptionDeferred ?? false });
+    }
+
+    [HttpPut("adoption-deferred")]
+    public async Task<IActionResult> SetAdoptionDeferred([FromBody] AdoptionDeferredRequest request, CancellationToken ct)
+    {
+        if (!TryUser(out var userId)) return Unauthorized();
+        var item = await db.UserPetStates.SingleOrDefaultAsync(x => x.UserId == userId, ct);
+        if (item is null) { item = new UserPetState { UserId = userId }; db.UserPetStates.Add(item); }
+        item.AdoptionDeferred = request.Deferred;
+        item.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return Ok(new { deferred = item.AdoptionDeferred });
+    }
+
     [HttpDelete("state")]
     public async Task<IActionResult> Delete(CancellationToken ct)
     {
