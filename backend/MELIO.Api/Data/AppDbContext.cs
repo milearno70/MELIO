@@ -39,6 +39,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
         var preference = modelBuilder.Entity<UserPreference>();
         preference.HasKey(entity => entity.UserId);
+        preference.Property(entity => entity.ProfileJson).IsRequired().HasMaxLength(1000);
         preference.Property(entity => entity.AppearanceJson).IsRequired().HasMaxLength(2000);
         preference.Property(entity => entity.NotificationsJson).IsRequired().HasMaxLength(2000);
         preference.Property(entity => entity.UpdatedAt).IsRequired();
