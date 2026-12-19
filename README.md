@@ -47,20 +47,33 @@ sqlcmd -S localhost -d MELIO -E -b -i ../../database/migrations/20261219_AddAcco
 
 If you use SSMS, open and execute `database/migrations/20261219_AddAccountWorkspaceData.sql` against the `MELIO` database. The script creates the Notes, Pet state, and Preferences tables and can be re-run safely. It assumes the existing core `dbo.Users` table and the existing MELIO schema are already present.
 
+## Docker setup
+
+For a containerized SQL Server, API, and frontend stack, see [docs/deployment.md](docs/deployment.md):
+
+```bash
+cp .env.example .env
+# Set Jwt__Key and MSSQL_SA_PASSWORD in .env
+docker compose up --build -d
+curl http://localhost:5500/api/health
+```
+
+The Compose default uses SQL Server Developer edition for development and testing only. Production requires a properly licensed SQL Server edition and HTTPS termination at a trusted reverse proxy or Cloudflare Tunnel.
+
 ## Frontend setup
 
 Serve the `frontend` directory from a local static web server. The default local API URL is `https://localhost:7259`; update `frontend/js/config.js` if your ASP.NET Core HTTPS launch URL differs. The configured frontend origin must match one of the API's `Cors:AllowedOrigins` entries.
 
 ## Build checks
 
-GitHub Actions restores and builds the .NET 10 API and checks the syntax of all application JavaScript modules. Automated .NET integration tests are not present yet; the workflow reports this explicitly rather than pretending tests ran.
+GitHub Actions restores and builds the .NET 10 API, checks the EF Core model snapshot against migrations, runs API controller tests, validates Docker Compose configuration, and checks the syntax of all application JavaScript modules. These checks do not replace a live SQL Server deployment test or browser end-to-end test.
 
 ## Important release gaps
 
 Before calling this production-ready, complete and verify:
-- Add automated API and browser end-to-end tests (registration/login, task ownership, study sessions, library upload/download, and cross-user isolation).
-- Add production deployment configuration with HTTPS, a persistent library-file volume, database backups, and environment-specific CORS origins.
-- Run the application against a real SQL Server instance and verify the core schema plus the additive workspace-data SQL migration on a clean database and an existing database backup.
+- Expand automated API tests beyond Notes to cover authentication, task ownership, study sessions, Library upload/download, and cross-user isolation; add browser end-to-end tests.
+- Configure the production domain, HTTPS termination, licensed SQL Server, secret management, monitoring, and off-host backups.
+- Run the full stack against a real SQL Server instance and verify migrations, backup/restore, file persistence, and browser flows on a clean database and an existing database backup.
 - Define password reset delivery and notification delivery; the current UI preferences are not a delivery service.
 
 Never commit secrets, production JWT keys, database passwords, user data, or uploaded library files.
