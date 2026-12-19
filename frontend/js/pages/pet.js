@@ -61,14 +61,14 @@ function renderChoices(container, choices, selected, onSelect, colorChoices = fa
   container.replaceChildren(...buttons);
 }
 
-function initializePet(root, currentUser) {
+async function initializePet(root, currentUser) {
   const page = root.querySelector(".pet-page");
   const creation = page.querySelector("[data-pet-creation]");
   const petView = page.querySelector("[data-pet-view]");
   const form = creation.querySelector("[data-adoption-form]");
   const nameInput = form.querySelector("#pet-name");
   const creationError = creation.querySelector("[data-adoption-error]");
-  let state = readPetState(currentUser);
+  let state = await readPetState(currentUser);
 
   if (!state) {
     creation.hidden = false;
@@ -96,7 +96,7 @@ function initializePet(root, currentUser) {
       avatar.setName(nameInput.value.trim());
     });
 
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const name = nameInput.value.trim();
       if (!name || Array.from(name).length > 20) {
@@ -107,7 +107,8 @@ function initializePet(root, currentUser) {
 
       nameInput.setCustomValidity("");
       state = createNewPetState(name, avatar.getLook());
-      if (!state || !savePetState(currentUser, state)) {
+      try { await savePetState(currentUser, state); } catch (error) {
+        console.error("MELIO could not save the new pet.", error);
         creationError.textContent = "We couldn’t save your pet. Please try again.";
         creationError.hidden = false;
         return;
@@ -126,13 +127,19 @@ function initializePet(root, currentUser) {
   const avatar = mountPetAvatar(page.querySelector("[data-pet-avatar]"), state.look, state.name);
   const rewardStatus = page.querySelector("[data-reward-status]");
 
-  function saveState() {
-    const saved = savePetState(currentUser, state);
+  async function saveState() {
     const status = page.querySelector("[data-pet-save-status]");
-    status.textContent = saved
-      ? `${state.name}’s care is saved in this browser.`
-      : `Could not save ${state.name}’s care.`;
-    status.dataset.state = saved ? "saved" : "error";
+    status.textContent = "Syncing your study buddy…";
+    status.dataset.state = "saving";
+    try {
+      await savePetState(currentUser, state);
+      status.textContent = `${state.name}’s care is saved to your MELIO account.`;
+      status.dataset.state = "saved";
+    } catch (error) {
+      console.error("MELIO could not sync pet state.", error);
+      status.textContent = `Could not sync ${state.name}’s care. Try again.`;
+      status.dataset.state = "error";
+    }
   }
 
   function gainXp(amount) {
@@ -178,9 +185,9 @@ function initializePet(root, currentUser) {
     page.querySelector("[data-hair-color-group]").hidden = !look.hairStyle;
   }
 
-  function updateLook(changes) {
+  async function updateLook(changes) {
     state.look = avatar.update(changes);
-    saveState();
+    await saveState();
     renderCustomizer();
   }
 
@@ -233,7 +240,7 @@ function initializePet(root, currentUser) {
       button.dataset.claimed = String(claimed);
       button.textContent = claimed ? "Sticker collected" : ready ? "Collect reward" : "In progress";
       button.setAttribute("aria-label", `${button.textContent}: ${reward.title}`);
-      button.addEventListener("click", () => {
+      button.addEventListener("click", async () => {
         if (!ready || claimed) return;
         state.claimedRewards.push(reward.id);
         state.treats = Math.min(99, state.treats + 1);
@@ -242,7 +249,7 @@ function initializePet(root, currentUser) {
         state.message = newLevel > previousLevel
           ? `${state.name} levelled up! Your friendship is growing.`
           : `${reward.title} is tucked into the sticker book!`;
-        saveState();
+        await saveState();
         renderState();
         renderRewards();
       });
@@ -271,7 +278,7 @@ function initializePet(root, currentUser) {
     }
   }
 
-  function interact(action) {
+  async function interact(action) {
     if (action === "feed") {
       if (state.treats < 1) {
         state.message = `${state.name} is out of treats. Collect a sticker reward for another one.`;
@@ -310,13 +317,13 @@ function initializePet(root, currentUser) {
         : `A quiet rest helped ${state.name} feel refreshed. ☾`;
     }
 
-    saveState();
+    await saveState();
     renderState();
     renderRewards();
   }
 
   page.querySelectorAll("[data-care-action]").forEach((button) => {
-    button.addEventListener("click", () => interact(button.dataset.careAction));
+    button.addEventListener("click", () => { void interact(button.dataset.careAction); });
   });
 
   renderState();
