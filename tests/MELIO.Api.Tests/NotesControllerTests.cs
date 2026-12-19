@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Text.Json;
 using MELIO.Api.Controllers;
 using MELIO.Api.Data;
 using MELIO.Api.DTOs;
@@ -7,6 +6,7 @@ using MELIO.Api.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Xunit;
 
 namespace MELIO.Api.Tests;
 
