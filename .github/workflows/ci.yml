@@ -68,3 +68,6 @@ jobs:
         run: |
           cp .env.example .env
           docker compose config --quiet
+          docker build --file docker/api.Dockerfile --target migrate --tag melio-migrate:ci .
+          docker build --file docker/api.Dockerfile --target final --tag melio-api:ci .
+          docker build --file docker/frontend.Dockerfile --tag melio-frontend:ci .
