@@ -8,7 +8,7 @@ MELIO is a student study workspace built with a static HTML/CSS/Vanilla JavaScri
 - Dashboard and task CRUD.
 - Pomodoro timer, study-session recording, daily study goals, and activity summaries.
 - Personal library with collections, tags, reading status, favorites, file uploads, covers, reader progress, and annotations.
-- Notes, study buddy/pet, appearance preferences, and notification preferences currently have browser-local persistence in the frontend. They are not yet synchronized through the API between devices.
+- Notes, study buddy/pet state and adoption preference, profile display name, appearance, and notification preferences are persisted through authenticated SQL Server APIs and synchronized across devices.
 
 ## Requirements
 
@@ -19,7 +19,7 @@ MELIO is a student study workspace built with a static HTML/CSS/Vanilla JavaScri
 
 ## Backend setup (Windows)
 
-1. Create a database named `MELIO` in SQL Server, or allow EF Core migrations to create its schema.
+1. Create a database named `MELIO` in SQL Server. The existing core migrations create the original schema; the new workspace migration adds Notes, Pet state, and Preferences.
 2. Configure the connection string with .NET user-secrets:
 
    ```powershell
@@ -29,7 +29,7 @@ MELIO is a student study workspace built with a static HTML/CSS/Vanilla JavaScri
    dotnet user-secrets set "Cors:AllowedOrigins:0" "http://localhost:5500"
    ```
 
-3. Apply migrations and start the API:
+3. Apply migrations and start the API. Use the EF migration command below (recommended):
 
    ```powershell
    dotnet tool install --global dotnet-ef --version 10.0.13
@@ -39,7 +39,7 @@ MELIO is a student study workspace built with a static HTML/CSS/Vanilla JavaScri
 
 The API uses SQL Server. Do not use SQLite connection strings with this project.
 
-Apply the additive workspace-data migration to the existing database before starting the updated API:
+The command above applies the workspace-data migration too. If you prefer SSMS or `sqlcmd`, use the equivalent idempotent script below instead of running the new migration manually first (the script also registers its migration ID in `__EFMigrationsHistory`):
 
 ```powershell
 sqlcmd -S localhost -d MELIO -E -b -i ../../database/migrations/20261219_AddAccountWorkspaceData.sql
