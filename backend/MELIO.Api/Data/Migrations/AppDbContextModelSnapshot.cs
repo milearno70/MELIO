@@ -22,6 +22,43 @@ namespace MELIO.Api.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("MELIO.Api.Models.StudyNote", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<string>("Content").IsRequired().HasMaxLength(10000).HasColumnType("nvarchar(max)");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset");
+                    b.Property<bool>("IsPinned").HasColumnType("bit");
+                    b.Property<string>("Subject").IsRequired().HasMaxLength(40).HasColumnType("nvarchar(40)");
+                    b.Property<string>("TagsJson").IsRequired().HasMaxLength(4000).HasColumnType("nvarchar(4000)");
+                    b.Property<string>("Title").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)");
+                    b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("datetimeoffset");
+                    b.Property<Guid>("UserId").HasColumnType("uniqueidentifier");
+                    b.HasKey("Id");
+                    b.HasIndex("UserId", "IsPinned", "UpdatedAt");
+                    b.ToTable("StudyNotes");
+                });
+
+            modelBuilder.Entity("MELIO.Api.Models.UserPetState", b =>
+                {
+                    b.Property<Guid>("UserId").HasColumnType("uniqueidentifier");
+                    b.Property<bool>("AdoptionDeferred").HasColumnType("bit").HasDefaultValue(false);
+                    b.Property<string>("StateJson").IsRequired().HasMaxLength(30000).HasColumnType("nvarchar(max)");
+                    b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("datetimeoffset");
+                    b.HasKey("UserId");
+                    b.ToTable("UserPetStates");
+                });
+
+            modelBuilder.Entity("MELIO.Api.Models.UserPreference", b =>
+                {
+                    b.Property<Guid>("UserId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("AppearanceJson").IsRequired().HasMaxLength(2000).HasColumnType("nvarchar(2000)");
+                    b.Property<string>("NotificationsJson").IsRequired().HasMaxLength(2000).HasColumnType("nvarchar(2000)");
+                    b.Property<string>("ProfileJson").IsRequired().HasMaxLength(1000).HasColumnType("nvarchar(1000)");
+                    b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("datetimeoffset");
+                    b.HasKey("UserId");
+                    b.ToTable("UserPreferences");
+                });
+
             modelBuilder.Entity("MELIO.Api.Models.LibraryCollection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -388,6 +425,33 @@ namespace MELIO.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("MELIO.Api.Models.StudyNote", b =>
+                {
+                    b.HasOne("MELIO.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MELIO.Api.Models.UserPetState", b =>
+                {
+                    b.HasOne("MELIO.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MELIO.Api.Models.UserPreference", b =>
+                {
+                    b.HasOne("MELIO.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("MELIO.Api.Models.LibraryCollection", b =>
