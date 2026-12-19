@@ -81,3 +81,5 @@ public sealed class PetStateController(AppDbContext db) : ControllerBase
 
     private bool TryUser(out Guid id) => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out id);
 }
+
+public sealed record AdoptionDeferredRequest(bool Deferred);
