@@ -81,6 +81,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         studySession.Property(entity => entity.DistractionNotes).HasMaxLength(2000);
         studySession.Property(entity => entity.StartedAt).IsRequired();
         studySession.Property(entity => entity.EndedAt).IsRequired();
+        studySession.Property(entity => entity.ServerVerified).IsRequired().HasDefaultValue(false);
+        studySession.Property(entity => entity.PausedAt);
+        studySession.Property(entity => entity.PausedSeconds).IsRequired().HasDefaultValue(0);
         studySession.HasOne<User>()
             .WithMany()
             .HasForeignKey(entity => entity.UserId)
