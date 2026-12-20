@@ -46,9 +46,9 @@ The latest source fixes are pushed to this branch and a fresh CI run is queued/i
 | Windows installer installation/runtime smoke test | CI packaging passed; install and launch on a Windows desktop not performed |
 | Backup/restore drill | Not run |
 
-## Security caveat
+## Server timer security
 
-Pet XP and reward calculations are now performed by the API using persisted completed focus-session rows. However, the current session-recording endpoint still accepts client-supplied session timestamps and focused duration. A server-owned timer start/pause/complete lifecycle is still needed to prevent forged historical session records from contributing to rewards.
+The Pomodoro UI now uses authenticated server-owned start, pause, resume, complete, and skip endpoints. The API timestamps session starts and completions, tracks paused duration, and calculates focused seconds itself. Legacy client-submitted historical session records are marked unverified and are excluded from pet XP. Unit tests cover server-derived elapsed time, pause subtraction, legacy unverified sessions, and owner isolation. A full-stack browser-to-SQL Server test of these timer endpoints remains part of the Docker smoke/integration work.
 
 ## Conclusion
 
