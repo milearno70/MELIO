@@ -27,12 +27,12 @@ The frontend is served by a local test web server. API calls in the planner work
 ## CI evidence
 
 - **Docker/SQL Server/API smoke test:** passed in [CI run #133](https://github.com/milearno70/MELIO/actions/runs/50661377328). Compose validation, SQL Server/API smoke test, and cleanup completed successfully.
-- **.NET build and EF model snapshot:** passed in [CI run #150](https://github.com/milearno70/MELIO/actions/runs/50662116436). The same run's expanded test suite had 12 passing tests and one Library storage assertion failure: the missing per-user directory correctly raised `DirectoryNotFoundException`, while the test expected exactly `FileNotFoundException`. The test now accepts the common `IOException` base type; the latest run is required to confirm the fix.
-- **JavaScript syntax:** run #150 found a duplicate `sessionSyncPromise` declaration in the Pomodoro page. The duplicate was removed; the latest CI run is required to confirm the syntax fix.
-- **Playwright:** earlier attempts exposed ambiguous category/priority selectors; the selectors were made explicit. The browser job successfully installed Chromium on Ubuntu 24.04 in the most recent attempted run but was cancelled before the full test finished. The latest CI run is pending.
-- **Windows installer:** [Windows workflow run #8](https://github.com/milearno70/MELIO/actions/runs/50661593429) successfully built and uploaded the unsigned `MELIO-Windows-x64` installer artifact. A later packaging run is in progress for the newest frontend changes.
+- **.NET build and EF model snapshot:** passed in [CI run #150](https://github.com/milearno70/MELIO/actions/runs/50662116436). The same run's expanded test suite had 12 passing tests and one Library storage assertion failure: the missing per-user directory correctly raised `DirectoryNotFoundException`, while the test expected exactly `FileNotFoundException`. The assertion now accepts the common `IOException` base type; the rerun is required to confirm the fix.
+- **JavaScript syntax:** run #150 found a duplicate `sessionSyncPromise` declaration in the Pomodoro page. The duplicate was removed; the rerun is required to confirm the syntax fix.
+- **Playwright:** Chromium installation succeeded on Ubuntu 24.04. Earlier browser attempts exposed ambiguous category/priority selectors; they were made explicit. The latest attempt was superseded before the full browser suite completed; the rerun is required.
+- **Windows installer:** [Windows workflow run #12](https://github.com/milearno70/MELIO/actions/runs/50662230337) successfully built and uploaded the unsigned `MELIO-Windows-x64` installer artifact. A Windows installation/launch smoke test has not been performed.
 
-The current branch CI run is [run #153](https://github.com/milearno70/MELIO/actions/runs/50662266469). At the time of this report update it is queued/pending; queued or in-progress jobs are not treated as passing.
+The latest source fixes are pushed to this branch and a fresh CI run is queued/in progress. Check the [MELIO GitHub Actions page](https://github.com/milearno70/MELIO/actions) for the current run; queued or in-progress jobs are not treated as passing.
 
 ## Manual/runtime checks not yet established
 
@@ -52,4 +52,4 @@ Pet XP and reward calculations are now performed by the API using persisted comp
 
 ## Conclusion
 
-The branch contains substantial implementation and expanded automated coverage, but acceptance is not complete until the current CI run passes and the outstanding SQL Server, full-stack browser, Library controller, Windows runtime, and timer-integrity checks are completed.
+The branch contains substantial implementation and expanded automated coverage, but acceptance is not complete until the current CI rerun passes and the outstanding SQL Server, full-stack browser, Library controller, Windows runtime, and timer-integrity checks are completed.
