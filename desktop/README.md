@@ -34,7 +34,7 @@ npm install
 npm run desktop:build:win
 ```
 
-The NSIS installer is written to `dist/`. GitHub Actions also builds the installer on Windows and publishes it as a workflow artifact.
+The NSIS installer is written to `dist/`. GitHub Actions builds the installer on Windows, silently installs it in the Windows runner, launches the installed executable, verifies that its local frontend server returns the MELIO page, and then publishes the installer artifact. This is a Windows CI smoke test; it does not replace installation on a student's own Windows 10/11 computer.
 
 ## Security and limitations
 

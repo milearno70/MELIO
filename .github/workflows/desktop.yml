@@ -30,6 +30,36 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Build NSIS installer
         run: npm run desktop:build:win
+      - name: Install and launch Windows package smoke test
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem dist -Filter *.exe | Select-Object -First 1
+          if (-not $installer) { throw "The NSIS installer was not produced." }
+          $installDir = Join-Path $env:RUNNER_TEMP "MELIO-Installed"
+          Start-Process -FilePath $installer.FullName -ArgumentList @("/S", "/D=$installDir") -Wait
+          $appPath = Join-Path $installDir "MELIO.exe"
+          if (-not (Test-Path $appPath)) { throw "The installed MELIO executable was not found." }
+          $env:MELIO_DESKTOP_PORT = "5567"
+          $env:MELIO_API_BASE_URL = "https://localhost:7259"
+          $env:ELECTRON_DISABLE_GPU = "1"
+          $process = Start-Process -FilePath $appPath -ArgumentList "--disable-gpu" -PassThru
+          try {
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              if ($process.HasExited) { throw "MELIO exited before its local app server became ready." }
+              try {
+                $response = Invoke-WebRequest -Uri "http://127.0.0.1:5567/" -UseBasicParsing -TimeoutSec 2
+                if ($response.StatusCode -eq 200 -and $response.Content.Contains("MELIO")) {
+                  $ready = $true
+                  break
+                }
+              } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if (-not $ready) { throw "The installed MELIO app did not serve its frontend within 30 seconds." }
+          } finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+          }
       - name: Publish installer artifact
         uses: actions/upload-artifact@v4
         with:
