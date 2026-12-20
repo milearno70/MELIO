@@ -249,7 +249,7 @@ async function initializePomodoro(root, currentUser) {
   let sessions = normalizeSessions(readStoredData(keys.sessions, []));
   let timer = normalizeTimer(readStoredData(keys.timer, null), settings);
   let intervalId = null;
-  let sessionSyncInFlight = false;
+  let sessionSyncPromise = null;
   let sessionSyncPromise = null;
   let completionRetryAt = 0;
   let audioContext = null;
@@ -466,30 +466,32 @@ async function initializePomodoro(root, currentUser) {
   }
 
   async function syncPendingSessions() {
-    if (sessionSyncInFlight) return;
-    sessionSyncInFlight = true;
-    try {
-      const result = await syncPendingStudySessions(currentUser);
-      sessions = normalizeSessions(readStoredData(keys.sessions, []));
-      renderSessions();
-      if (result.error) {
-        if (result.error instanceof ApiError && result.error.status === 401) {
-          clearAuthToken();
-          window.location.replace("login.html");
-          return;
+    if (sessionSyncPromise) return sessionSyncPromise;
+    sessionSyncPromise = (async () => {
+      try {
+        const result = await syncPendingStudySessions(currentUser);
+        sessions = normalizeSessions(readStoredData(keys.sessions, []));
+        renderSessions();
+        if (result.error) {
+          if (result.error instanceof ApiError && result.error.status === 401) {
+            clearAuthToken();
+            window.location.replace("login.html");
+            return result;
+          }
+          sessionSyncStatus.hidden = false;
+          sessionSyncStatus.textContent = `${result.pendingCount} session${result.pendingCount === 1 ? " is" : "s are"} saved on this device and will retry.`;
         }
+        return result;
+      } catch (error) {
+        console.error("MELIO could not sync Pomodoro sessions.", error);
         sessionSyncStatus.hidden = false;
-        sessionSyncStatus.textContent = `${result.pendingCount} session${result.pendingCount === 1 ? " is" : "s are"} saved on this device and will retry.`;
+        sessionSyncStatus.textContent = "Your sessions are saved on this device. Sync will retry later.";
+        return { error };
+      } finally {
+        sessionSyncPromise = null;
       }
-      return result;
-    } catch (error) {
-      console.error("MELIO could not sync Pomodoro sessions.", error);
-      sessionSyncStatus.hidden = false;
-      sessionSyncStatus.textContent = "Your sessions are saved on this device. Sync will retry later.";
-      return { error };
-    } finally {
-      sessionSyncInFlight = false;
-    }
+    })();
+    return sessionSyncPromise;
   }
 
   async function loadTasks() {
