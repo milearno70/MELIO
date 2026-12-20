@@ -89,7 +89,7 @@ test("planner creates, edits, completes and deletes a server-backed task", async
   await page.getByRole("button", { name: "Save task" }).click();
 
   await expect(page.getByRole("heading", { name: "Finish MELIO API" })).toBeVisible();
-  await expect(page.getByText("High priority")).toBeVisible();
+  await expect(page.locator(".task-item__priority")).toHaveText("High priority");
   expect(tasks).toHaveLength(1);
 
   await page.getByRole("button", { name: "Edit Finish MELIO API" }).click();
