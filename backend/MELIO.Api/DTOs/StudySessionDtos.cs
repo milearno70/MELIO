@@ -97,4 +97,10 @@ public sealed record StartStudySessionRequest
     public required string Subject { get; init; }
 
     public Guid? TaskId { get; init; }
+
+    [StringLength(2000)]
+    public string? FocusNotes { get; init; }
+
+    [StringLength(2000)]
+    public string? DistractionNotes { get; init; }
 }
