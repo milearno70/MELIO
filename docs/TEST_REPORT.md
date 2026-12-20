@@ -3,74 +3,67 @@
 **Date:** 2026-12-20  
 **Branch:** feature/melio-complete-audit
 
-## Automated .NET tests
+## .NET API tests
 
-The API test project contains **16 passing tests**:
+The test project contains **16 passing tests** covering:
+- Authentication, password hashing, login, invalid credentials, duplicate normalized email.
+- Tasks CRUD, completion, deadline clearing, validation, and ownership.
+- Pet-state server-derived XP/level/treats/session IDs and reward eligibility.
+- Per-account preferences.
+- Study-session idempotency, ownership, validation, server-derived elapsed time, pause accounting, and timer state.
+- Private per-user Library file storage, valid reads/deletion, and invalid PDF signature rejection.
+- Notes persistence, ownership, and invalid payloads.
 
-- **AuthControllerTests:** registration, password hashing, login, invalid credentials, and duplicate normalized email.
-- **TasksControllerTests:** create/update/delete, completion, deadline clearing, validation, and owner isolation.
-- **PetStateControllerTests:** server-derived XP/level/treats/session IDs and rejection of unearned rewards.
-- **PreferencesControllerTests:** per-account preference storage and default isolation.
-- **StudySessionsControllerTests:** legacy import idempotency, ownership, validation, server-derived elapsed time, pause subtraction, and timer state protection.
-- **LibraryFileStorageTests:** private per-user storage, valid read/delete, and forged PDF signature rejection.
-- **NotesControllerTests:** persistence, user isolation, and invalid payload rejection.
+The controller unit tests primarily use EF Core InMemory. SQL Server behavior is exercised separately by the Docker full-stack job.
 
-The .NET unit tests use EF Core InMemory. SQL Server behavior is additionally exercised by the full-stack CI job below.
+## Browser and integration coverage
 
-## Chromium browser tests
+The mocked Chromium suite covers planner create/edit/complete/delete, account-scoped preferences, and Pomodoro UI behavior.
 
-Two real Chromium suites run in CI:
+The full-stack Chromium suite runs against the Docker Compose frontend, ASP.NET Core API, and SQL Server. Four scenarios cover:
+1. Authenticated Tasks CRUD and cross-account ownership.
+2. Pomodoro server timer start/pause/resume/skip.
+3. Library PDF upload/download, metadata, favorite state, reading progress, annotation create/read/update/delete, and cross-account isolation.
+4. Mochi anti-spoofing: legacy forged historical sessions earn no XP; a server-timed focus session earns XP only after at least 60 seconds of server-recorded elapsed time.
 
-- **Mocked UI suite — `tests/e2e/tasks.spec.js`:** planner create/edit/deadline clearing/complete/delete, account-scoped preference cache, and Pomodoro start/completion UI.
-- **Full-stack suite — `tests/e2e/fullstack.spec.js`:** runs against the Docker Compose frontend, ASP.NET Core API, and SQL Server. It covers:
-  1. Authenticated Tasks CRUD and cross-account ownership.
-  2. Pomodoro server timer start/pause/resume/skip.
-  3. Library PDF upload/download, metadata, favorites, reading progress, annotations, and cross-account file/metadata isolation.
-  4. Pet reward anti-spoofing: a forged legacy historical session earns no XP; a server-timed focus session earns XP only after at least 60 seconds of server-recorded elapsed time.
+The focus-session test waits 61 seconds and does not fake the server clock.
 
-The full-stack focus test intentionally waits 61 seconds so it tests actual server time rather than a mocked clock.
+## Latest successful CI
 
-## Final CI evidence
+**[MELIO CI run #193 — success](https://github.com/milearno70/MELIO/actions/runs/50665252737)**
 
-**All automated CI jobs passed.**
-
-[**MELIO CI run #190 — success**](https://github.com/milearno70/MELIO/actions/runs/50664794058)
-
-| CI job | Result |
+| Job | Result |
 |---|---|
 | JavaScript syntax | Passed |
-| .NET 10 restore/build, EF model snapshot, 16 tests | Passed |
-| Mocked Chromium browser workflows | Passed |
+| .NET restore/build, EF model snapshot, 16 tests | Passed |
+| Mocked Chromium workflows | Passed |
 | Docker Compose, SQL Server/API smoke test, full-stack Chromium (4 scenarios) | Passed |
 
-The Docker job applied migrations to a clean SQL Server database, verified API health, ran the full-stack suite, and shut down the test stack successfully.
+The Docker job applied migrations to a clean SQL Server database, checked API health, ran the full-stack tests, and stopped the test stack.
 
-[**Windows desktop workflow run #19 — success**](https://github.com/milearno70/MELIO/actions/runs/50663777052)
+**[Windows desktop workflow run #19 — success](https://github.com/milearno70/MELIO/actions/runs/50663777052)**
 
-The Windows workflow built the unsigned x64 NSIS installer, silently installed it on a Windows runner, launched the installed executable, and verified that its local frontend server returned HTTP 200. This is a real Windows CI runtime smoke test, not a test on the user's own PC.
+The workflow built the unsigned x64 NSIS installer, silently installed it on a Windows runner, launched the installed executable, and verified that its local frontend server returned HTTP 200. It does not verify the user's own Windows PC or deployed API connection.
 
-## Checks still outstanding
+## Remaining verification
 
-| Check | Status |
+| Area | Status |
 |---|---|
-| SQL Server migrations on a clean database | Passed in Docker Compose CI |
-| Full-stack Chromium against live API + SQL Server | Passed — 4 scenarios |
-| Library upload/download and reader API ownership | Passed in full-stack CI |
+| Clean SQL Server migration + API smoke test | Passed in CI |
+| SQL Server full-stack Chromium | Passed — 4 scenarios |
 | Windows installer install/launch | Passed on Windows CI runner |
-| Upgrade an existing production database from a backup | Not tested |
-| Install and connect the desktop app on the user's own Windows PC | Not tested; API/domain/CORS details depend on the target environment |
+| Upgrade an existing production DB | Not tested |
 | Backup/restore drill | Not run |
-| Library collections, custom covers, file replacement, and remaining reader edge cases | Additional tests remain |
-| Notes, pet-care actions, and Settings full-stack browser workflows | Additional scenarios remain |
-| Password-reset email and reminder delivery | Not implemented; provider credentials and token/notification lifecycle are required |
-| Production domain, TLS, licensed SQL Server, monitoring, managed secrets, and off-host backups | Deployment work remains |
+| Install/connect desktop on target PC and actual API | Environment-specific manual check remains |
+| Library collections, custom covers, file replacement | Additional edge-case tests remain |
+| Full-stack Notes, pet-care, Settings workflows | Additional scenarios remain |
+| Password-reset and reminder delivery | Requires provider credentials and implementation |
+| Production domain, TLS, licensed DB, monitoring, managed secrets | Deployment configuration remains |
 
-## Server timer security note
+## Security and limitations
 
-The Pomodoro UI uses authenticated server-owned start, pause, resume, complete, and skip endpoints. The API records start/end timestamps and paused duration, then calculates focused seconds itself. Legacy client-submitted historical sessions remain supported for compatibility but are marked unverified and excluded from pet XP.
-
-This prevents a browser from backdating a completed focus session or directly submitting XP. It verifies elapsed time, not human attention: someone can start a timer and leave it running.
+The Pomodoro UI uses authenticated server-owned start/pause/resume/complete/skip endpoints. The server stamps timestamps and calculates focused seconds, excluding paused time. Legacy client-submitted sessions remain for compatibility but are marked unverified and excluded from pet XP. The server can verify elapsed time, not whether the user remained attentive.
 
 ## Conclusion
 
-The latest branch passes the automated .NET, JavaScript, mocked-browser, SQL Server, full-stack Chromium, and Windows installer smoke checks. It is materially complete for the tested workflows, but it is **not production-ready** until the remaining environment-specific, backup/restore, external-service, and release tasks above are completed.
+All automated CI jobs passed for the audited branch. The implemented and tested workflows are verified to the scope above. This does **not** mean the app has undergone a production backup/restore drill, external email-provider setup, target-PC desktop test, or production deployment.
