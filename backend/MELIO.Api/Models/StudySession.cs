@@ -21,6 +21,9 @@ public sealed class StudySession
     public int FocusedSeconds { get; set; }
     public bool Completed { get; set; }
     public bool Skipped { get; set; }
+    public bool ServerVerified { get; set; }
+    public DateTimeOffset? PausedAt { get; set; }
+    public int PausedSeconds { get; set; }
     public string? FocusNotes { get; set; }
     public string? DistractionNotes { get; set; }
 }

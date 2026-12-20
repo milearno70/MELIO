@@ -1,0 +1,44 @@
+{
+  "name": "melio-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Windows desktop shell for the MELIO study workspace",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "desktop:start": "electron .",
+    "desktop:build:win": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.melio.study",
+    "productName": "MELIO",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "desktop/**/*",
+      "frontend/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

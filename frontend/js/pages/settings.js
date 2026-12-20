@@ -11,28 +11,28 @@ import {
 import { startAppPage } from "../core/page-shell.js";
 import { apiRequest } from "../api.js";
 
-async function initializeSettings(root) {
+async function initializeSettings(root, currentUser) {
   const page = root.querySelector(".settings-page");
   const profileForm = page.querySelector("[data-profile-form]");
   const appearanceForm = page.querySelector("[data-appearance-form]");
   const notificationsForm = page.querySelector("[data-notifications-form]");
   const nameInput = profileForm.elements.namedItem("name");
-  let profile = readUserProfile();
-  let appearance = readAppearancePreferences();
-  let notifications = readNotificationPreferences();
+  let profile = readUserProfile(currentUser);
+  let appearance = readAppearancePreferences(currentUser);
+  let notifications = readNotificationPreferences(currentUser);
   try {
     const remote = await apiRequest("/api/preferences");
     if (remote?.profile && typeof remote.profile === "object") {
       profile = { ...profile, ...remote.profile };
-      saveUserProfile(profile);
+      saveUserProfile(profile, currentUser);
     }
     if (remote?.appearance && typeof remote.appearance === "object") {
       appearance = { ...appearance, ...remote.appearance };
-      saveAppearancePreferences(appearance);
+      saveAppearancePreferences(appearance, currentUser);
     }
     if (remote?.notifications && typeof remote.notifications === "object") {
       notifications = { ...notifications, ...remote.notifications };
-      saveNotificationPreferences(notifications);
+      saveNotificationPreferences(notifications, currentUser);
     }
   } catch (error) {
     console.error("MELIO could not load account preferences.", error);
@@ -42,9 +42,9 @@ async function initializeSettings(root) {
     await apiRequest("/api/preferences", {
       method: "PUT",
       body: JSON.stringify({
-        profile: readUserProfile(),
-        appearance: readAppearancePreferences(),
-        notifications: readNotificationPreferences()
+        profile: readUserProfile(currentUser),
+        appearance: readAppearancePreferences(currentUser),
+        notifications: readNotificationPreferences(currentUser)
       })
     });
   }
@@ -67,14 +67,14 @@ async function initializeSettings(root) {
     const saved = saveUserProfile({
       name,
       email: formData.get("email")
-    });
+    }, currentUser);
     const feedback = page.querySelector("[data-profile-feedback]");
     if (saved) {
       try {
         await syncPreferences();
         feedback.textContent = "Your profile is saved to your MELIO account.";
         feedback.dataset.state = "saved";
-        applyAppPreferences(root);
+        applyAppPreferences(root, { ...currentUser, name });
       } catch (error) {
         console.error("MELIO could not sync profile preferences.", error);
         feedback.textContent = "Could not sync your profile. Please try again.";
@@ -93,14 +93,14 @@ async function initializeSettings(root) {
       theme: formData.get("theme"),
       textSize: formData.get("textSize"),
       reduceMotion: formData.has("reduceMotion")
-    });
+    }, currentUser);
     const feedback = page.querySelector("[data-appearance-feedback]");
     if (saved) {
       try {
         await syncPreferences();
         feedback.textContent = "Your notebook style is saved to your MELIO account.";
         feedback.dataset.state = "saved";
-        applyAppPreferences(root);
+        applyAppPreferences(root, currentUser);
       } catch (error) {
         console.error("MELIO could not sync appearance preferences.", error);
         feedback.textContent = "Could not sync your appearance settings.";
@@ -116,14 +116,14 @@ async function initializeSettings(root) {
     appearanceForm.querySelector(`[name="theme"][value="${DEFAULT_APPEARANCE.theme}"]`).checked = true;
     appearanceForm.elements.namedItem("textSize").value = DEFAULT_APPEARANCE.textSize;
     appearanceForm.elements.namedItem("reduceMotion").checked = DEFAULT_APPEARANCE.reduceMotion;
-    const saved = saveAppearancePreferences(DEFAULT_APPEARANCE);
+    const saved = saveAppearancePreferences(DEFAULT_APPEARANCE, currentUser);
     const feedback = page.querySelector("[data-appearance-feedback]");
     if (saved) {
       try {
         await syncPreferences();
         feedback.textContent = "Warm paper is back and synced to your account.";
         feedback.dataset.state = "saved";
-        applyAppPreferences(root);
+        applyAppPreferences(root, currentUser);
       } catch (error) {
         console.error("MELIO could not sync reset preferences.", error);
         feedback.textContent = "The reset could not be synced.";
@@ -142,7 +142,7 @@ async function initializeSettings(root) {
       taskReminders: formData.has("taskReminders"),
       studyNudges: formData.has("studyNudges"),
       rewardUpdates: formData.has("rewardUpdates")
-    });
+    }, currentUser);
     const feedback = page.querySelector("[data-notifications-feedback]");
     if (saved) {
       try {

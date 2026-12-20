@@ -146,3 +146,30 @@ export function updateDailyStudyGoal(dailyGoalMinutes) {
     body: JSON.stringify({ dailyGoalMinutes })
   });
 }
+
+const sessionTypes = { focus: "Focus", shortBreak: "ShortBreak", longBreak: "LongBreak" };
+
+export function startServerTimedStudySession(session) {
+  const type = sessionTypes[session.mode];
+  if (!type) throw new Error("Unsupported study session type.");
+  return apiRequest("/api/study-sessions/start", {
+    method: "POST",
+    body: JSON.stringify({
+      id: session.id,
+      type,
+      subject: session.subject,
+      taskId: session.taskId || null,
+      focusNotes: session.focusNotes || null,
+      distractionNotes: session.distractionNotes || null
+    })
+  });
+}
+
+export function updateServerTimedStudySession(sessionId, action) {
+  if (!["pause", "resume", "complete", "skip"].includes(action)) {
+    throw new Error("Unsupported server timer action.");
+  }
+  return apiRequest(`/api/study-sessions/${encodeURIComponent(sessionId)}/${action}`, {
+    method: "POST"
+  });
+}

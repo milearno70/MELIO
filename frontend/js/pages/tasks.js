@@ -1,7 +1,6 @@
-import { readStoredData, writeStoredData } from "../core/storage.js";
+import { ApiError, apiRequest, clearAuthToken } from "../api.js";
 import { startAppPage } from "../core/page-shell.js";
 
-const STORAGE_KEY = "planner-tasks";
 const CATEGORIES = ["Programming", "Mathematics", "English", "Database Systems", "Computer Networks", "Personal", "Other"];
 const PRIORITIES = ["low", "medium", "high"];
 
@@ -12,65 +11,17 @@ function localDateKey(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-function dateOffset(days) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return localDateKey(date);
-}
-
-const DEFAULT_TASKS = [
-  {
-    id: "review-sql-joins",
-    title: "Review SQL joins",
-    description: "Make a quick recap sheet before the quiz.",
-    category: "Database Systems",
-    priority: "high",
-    dueDate: dateOffset(0),
-    completed: false
-  },
-  {
-    id: "pomodoro-practice",
-    title: "Complete two focus sessions",
-    description: "Take a short break between each one.",
-    category: "Programming",
-    priority: "medium",
-    dueDate: dateOffset(0),
-    completed: false
-  },
-  {
-    id: "read-chapter-four",
-    title: "Read chapter 4",
-    description: "Write down three questions for class.",
-    category: "English",
-    priority: "medium",
-    dueDate: dateOffset(2),
-    completed: false
-  },
-  {
-    id: "organize-notes",
-    title: "Organize last week’s notes",
-    description: "",
-    category: "Personal",
-    priority: "low",
-    dueDate: "",
-    completed: true
-  }
-];
-
-function normalizeTasks(value) {
-  if (!Array.isArray(value)) return DEFAULT_TASKS.map((task) => ({ ...task }));
-  return value
-    .filter((task) => task && typeof task.title === "string")
-    .map((task) => ({
-      id: typeof task.id === "string" ? task.id : `task-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-      title: task.title.slice(0, 120),
-      description: typeof task.description === "string" ? task.description.slice(0, 500) : "",
-      category: CATEGORIES.includes(task.category) ? task.category : "Other",
-      priority: PRIORITIES.includes(task.priority) ? task.priority : "medium",
-      dueDate: typeof task.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(task.dueDate) ? task.dueDate : "",
-      completed: Boolean(task.completed),
-      createdAt: Number.isFinite(Number(task.createdAt)) ? Number(task.createdAt) : Date.now()
-    }));
+function mapTask(task) {
+  return {
+    id: task.id,
+    title: task.title,
+    description: task.description || "",
+    category: task.category,
+    priority: task.priority,
+    dueDate: task.dueDate || "",
+    completed: Boolean(task.isCompleted),
+    createdAt: task.createdAt
+  };
 }
 
 function createAction(label, className, text) {
@@ -82,7 +33,7 @@ function createAction(label, className, text) {
   return button;
 }
 
-function initializeTasks(root) {
+async function initializeTasks(root) {
   const page = root.querySelector(".tasks-page");
   const groupsContainer = page.querySelector("[data-task-groups]");
   const emptyState = page.querySelector("[data-tasks-empty]");
@@ -92,11 +43,39 @@ function initializeTasks(root) {
   const priorityFilter = page.querySelector("[data-priority-filter]");
   const dialog = page.querySelector("[data-task-dialog]");
   const form = page.querySelector("[data-task-form]");
-  let tasks = normalizeTasks(readStoredData(STORAGE_KEY, null));
+  let tasks = [];
   let editingId = null;
+  let busy = false;
 
-  function persist() {
-    return writeStoredData(STORAGE_KEY, tasks);
+  function setBusy(value) {
+    busy = value;
+    page.setAttribute("aria-busy", String(value));
+    page.querySelector("[data-new-task]").disabled = value;
+  }
+
+  function showError(error, action) {
+    console.error(`MELIO could not ${action} planner tasks.`, error);
+    if (error instanceof ApiError && error.status === 401) {
+      clearAuthToken();
+      window.location.replace("login.html");
+      return;
+    }
+    window.alert(`Could not ${action} your tasks. ${error.message || "Please try again."}`);
+  }
+
+  async function loadTasks() {
+    setBusy(true);
+    try {
+      const result = await apiRequest("/api/tasks");
+      if (!Array.isArray(result)) throw new Error("The task response was not a list.");
+      tasks = result.map(mapTask);
+      render();
+    } catch (error) {
+      showError(error, "load");
+      throw error;
+    } finally {
+      setBusy(false);
+    }
   }
 
   function getVisibleTasks() {
@@ -133,6 +112,20 @@ function initializeTasks(root) {
       .format(new Date(year, month - 1, day));
   }
 
+  async function updateTask(task, changes, action = "update") {
+    try {
+      const updated = await apiRequest(`/api/tasks/${task.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(changes)
+      });
+      tasks = tasks.map((item) => item.id === updated.id ? mapTask(updated) : item);
+      render();
+    } catch (error) {
+      showError(error, action);
+      render();
+    }
+  }
+
   function renderTask(task) {
     const item = document.createElement("li");
     item.className = "task-item";
@@ -144,9 +137,8 @@ function initializeTasks(root) {
     checkbox.checked = task.completed;
     checkbox.setAttribute("aria-label", `Mark ${task.title} ${task.completed ? "incomplete" : "complete"}`);
     checkbox.addEventListener("change", () => {
-      task.completed = checkbox.checked;
-      persist();
-      render();
+      checkbox.disabled = true;
+      void updateTask(task, { isCompleted: checkbox.checked }, "update");
     });
 
     const main = document.createElement("div");
@@ -185,7 +177,7 @@ function initializeTasks(root) {
     const edit = createAction(`Edit ${task.title}`, "task-item__action", "✎");
     edit.addEventListener("click", () => openEditor(task));
     const remove = createAction(`Delete ${task.title}`, "task-item__action task-item__action--delete", "×");
-    remove.addEventListener("click", () => deleteTask(task.id));
+    remove.addEventListener("click", () => void deleteTask(task.id));
     actions.append(edit, remove);
     item.append(checkbox, main, actions);
     return item;
@@ -208,7 +200,8 @@ function initializeTasks(root) {
       groupTasks.sort((a, b) => {
         if (a.dueDate !== b.dueDate) return a.dueDate.localeCompare(b.dueDate);
         const priorityOrder = { high: 0, medium: 1, low: 2 };
-        return priorityOrder[a.priority] - priorityOrder[b.priority] || a.createdAt - b.createdAt;
+        return priorityOrder[a.priority] - priorityOrder[b.priority] ||
+          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
       });
       const section = document.createElement("section");
       section.className = "task-group";
@@ -257,6 +250,7 @@ function initializeTasks(root) {
   }
 
   function openEditor(task = null) {
+    if (busy) return;
     editingId = task ? task.id : null;
     page.querySelector("[data-task-dialog-title]").textContent = task ? "Edit task" : "New task";
     form.elements.namedItem("title").value = task ? task.title : "";
@@ -268,12 +262,19 @@ function initializeTasks(root) {
     form.elements.namedItem("title").focus();
   }
 
-  function deleteTask(id) {
+  async function deleteTask(id) {
     const task = tasks.find((item) => item.id === id);
-    if (!task || !window.confirm(`Delete “${task.title}” from your planner?`)) return;
-    tasks = tasks.filter((item) => item.id !== id);
-    persist();
-    render();
+    if (!task || busy || !window.confirm(`Delete “${task.title}” from your planner?`)) return;
+    setBusy(true);
+    try {
+      await apiRequest(`/api/tasks/${id}`, { method: "DELETE" });
+      tasks = tasks.filter((item) => item.id !== id);
+      render();
+    } catch (error) {
+      showError(error, "delete");
+    } finally {
+      setBusy(false);
+    }
   }
 
   page.querySelector("[data-new-task]").addEventListener("click", () => openEditor());
@@ -282,35 +283,53 @@ function initializeTasks(root) {
   statusFilter.addEventListener("change", render);
   priorityFilter.addEventListener("change", render);
 
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!form.reportValidity()) return;
+    if (!form.reportValidity() || busy) return;
     const formData = new FormData(form);
-    const nextTask = {
-      id: editingId || `task-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-      title: String(formData.get("title")).trim(),
+    const title = String(formData.get("title")).trim();
+    if (!title) {
+      form.elements.namedItem("title").focus();
+      return;
+    }
+    const dueDate = String(formData.get("dueDate"));
+    const payload = {
+      title,
       description: String(formData.get("description")).trim(),
       category: String(formData.get("category")),
       priority: String(formData.get("priority")),
-      dueDate: String(formData.get("dueDate")),
-      completed: editingId ? Boolean(tasks.find((task) => task.id === editingId)?.completed) : false,
-      createdAt: editingId ? tasks.find((task) => task.id === editingId)?.createdAt || Date.now() : Date.now()
+      dueDate: dueDate || null
     };
-    if (editingId) {
-      tasks = tasks.map((task) => task.id === editingId ? nextTask : task);
-    } else {
-      tasks.unshift(nextTask);
+    setBusy(true);
+    try {
+      if (editingId) {
+        payload.dueDate = dueDate;
+        const updated = await apiRequest(`/api/tasks/${editingId}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload)
+        });
+        tasks = tasks.map((task) => task.id === updated.id ? mapTask(updated) : task);
+      } else {
+        const created = await apiRequest("/api/tasks", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        tasks.unshift(mapTask(created));
+      }
+      dialog.close();
+      render();
+    } catch (error) {
+      showError(error, editingId ? "update" : "create");
+    } finally {
+      setBusy(false);
     }
-    persist();
-    dialog.close();
-    render();
   });
 
   page.querySelectorAll("[data-close-task]").forEach((button) => {
     button.addEventListener("click", () => dialog.close());
   });
 
-  render();
+  await loadTasks();
 }
 
 startAppPage({

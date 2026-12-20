@@ -1,7 +1,11 @@
 import { readStoredData, writeStoredData } from "../core/storage.js";
 import { startAppPage } from "../core/page-shell.js";
 import { ApiError, apiRequest, clearAuthToken } from "../api.js";
-import { syncPendingStudySessions } from "../core/study-sessions.js";
+import {
+  syncPendingStudySessions,
+  startServerTimedStudySession,
+  updateServerTimedStudySession
+} from "../core/study-sessions.js";
 import { mountPetAvatar } from "../components/pet-avatar.js";
 import { initializeMusicPlayer } from "../components/music-player.js";
 import { awardFocusSessionXp, readPetState } from "../core/pet-state.js";
@@ -145,6 +149,7 @@ function normalizeActiveSession(value, mode) {
     taskCategory: typeof value.taskCategory === "string" ? value.taskCategory : null,
     focusNotes: typeof value.focusNotes === "string" ? value.focusNotes : "",
     distractionNotes: typeof value.distractionNotes === "string" ? value.distractionNotes : "",
+    serverVerified: value.serverVerified === true,
     segmentStartedAt: Number.isFinite(Number(value.segmentStartedAt))
       ? Number(value.segmentStartedAt)
       : null
@@ -249,7 +254,7 @@ async function initializePomodoro(root, currentUser) {
   let sessions = normalizeSessions(readStoredData(keys.sessions, []));
   let timer = normalizeTimer(readStoredData(keys.timer, null), settings);
   let intervalId = null;
-  let sessionSyncInFlight = false;
+  let sessionSyncPromise = null;
   let completionRetryAt = 0;
   let audioContext = null;
   let buddyHappyUntil = 0;
@@ -461,33 +466,55 @@ async function initializePomodoro(root, currentUser) {
       sessions.pop();
       return { saved: false, isNew: false };
     }
-    void syncPendingSessions();
     return { saved: true, isNew: true };
   }
 
+  function addServerSkippedSession(serverSession) {
+    const mode = serverSession.type === "Focus"
+      ? "focus"
+      : serverSession.type === "LongBreak" ? "longBreak" : "shortBreak";
+    const endedAt = serverSession.endedAt;
+    const elapsedSeconds = Math.max(0, Math.floor(
+      (new Date(endedAt).getTime() - new Date(serverSession.startedAt).getTime()) / 1000
+    ));
+    sessions = sessions.filter((session) => session.id !== serverSession.id);
+    sessions.push({
+      id: serverSession.id, mode, subject: serverSession.subject,
+      startedAt: serverSession.startedAt, endedAt, completedAt: endedAt,
+      elapsedSeconds, focusedSeconds: 0, taskId: serverSession.taskId,
+      taskTitle: serverSession.taskTitle, minutes: Math.floor(elapsedSeconds / 60),
+      completed: false, skipped: true, syncState: "synced"
+    });
+    writeStoredData(keys.sessions, sessions);
+  }
+
   async function syncPendingSessions() {
-    if (sessionSyncInFlight) return;
-    sessionSyncInFlight = true;
-    try {
-      const result = await syncPendingStudySessions(currentUser);
-      sessions = normalizeSessions(readStoredData(keys.sessions, []));
-      renderSessions();
-      if (result.error) {
-        if (result.error instanceof ApiError && result.error.status === 401) {
-          clearAuthToken();
-          window.location.replace("login.html");
-          return;
+    if (sessionSyncPromise) return sessionSyncPromise;
+    sessionSyncPromise = (async () => {
+      try {
+        const result = await syncPendingStudySessions(currentUser);
+        sessions = normalizeSessions(readStoredData(keys.sessions, []));
+        renderSessions();
+        if (result.error) {
+          if (result.error instanceof ApiError && result.error.status === 401) {
+            clearAuthToken();
+            window.location.replace("login.html");
+            return result;
+          }
+          sessionSyncStatus.hidden = false;
+          sessionSyncStatus.textContent = `${result.pendingCount} session${result.pendingCount === 1 ? " is" : "s are"} saved on this device and will retry.`;
         }
+        return result;
+      } catch (error) {
+        console.error("MELIO could not sync Pomodoro sessions.", error);
         sessionSyncStatus.hidden = false;
-        sessionSyncStatus.textContent = `${result.pendingCount} session${result.pendingCount === 1 ? " is" : "s are"} saved on this device and will retry.`;
+        sessionSyncStatus.textContent = "Your sessions are saved on this device. Sync will retry later.";
+        return { error };
+      } finally {
+        sessionSyncPromise = null;
       }
-    } catch (error) {
-      console.error("MELIO could not sync Pomodoro sessions.", error);
-      sessionSyncStatus.hidden = false;
-      sessionSyncStatus.textContent = "Your sessions are saved on this device. Sync will retry later.";
-    } finally {
-      sessionSyncInFlight = false;
-    }
+    })();
+    return sessionSyncPromise;
   }
 
   async function loadTasks() {
@@ -616,16 +643,52 @@ async function initializePomodoro(root, currentUser) {
     stopInterval();
     const completedMode = timer.mode;
     const completedSessionId = timer.activeSession?.id;
-    const outcomeAt = timer.endsAt ?? Date.now();
-    const saved = saveActiveSession(true, false, outcomeAt);
-    if (!saved.saved) {
+    if (!completedSessionId || !timer.activeSession?.serverVerified) {
       completionRetryAt = Date.now() + 5000;
-      status.textContent = "Your session ended, but could not be saved. It will retry automatically.";
+      status.textContent = "This timer was not started by the server. Reset it and start a new verified session.";
       render();
       return;
     }
 
+    let savedSession;
+    try {
+      savedSession = await updateServerTimedStudySession(completedSessionId, "complete");
+    } catch (error) {
+      console.error("MELIO could not complete the server timer.", error);
+      completionRetryAt = Date.now() + 5000;
+      status.textContent = "Your timer ended, but the server could not verify completion. It will retry.";
+      intervalId = window.setInterval(tick, 250);
+      render();
+      return;
+    }
+    const endedAt = savedSession.endedAt;
+    const activeSegment = updateActiveSession(Date.now());
+    const elapsedSeconds = (timer.activeSession?.elapsedSeconds || 0) + activeSegment.elapsed;
+    const localSession = {
+      id: savedSession.id,
+      mode: completedMode,
+      subject: savedSession.subject,
+      startedAt: savedSession.startedAt,
+      endedAt,
+      completedAt: endedAt,
+      elapsedSeconds,
+      focusedSeconds: savedSession.focusedSeconds,
+      taskId: savedSession.taskId,
+      taskTitle: savedSession.taskTitle,
+      focusNotes: timer.activeSession.focusNotes,
+      distractionNotes: timer.activeSession.distractionNotes,
+      minutes: Math.floor(elapsedSeconds / 60),
+      completed: true,
+      skipped: false,
+      syncState: "synced"
+    };
+    sessions = sessions.filter((session) => session.id !== completedSessionId);
+    sessions.push(localSession);
+    writeStoredData(keys.sessions, sessions);
+    const saved = { saved: true, isNew: true };
+
     if (completedMode === "focus" && completedSessionId && petState) {
+      await syncPendingSessions();
       let award;
       try {
         award = await awardFocusSessionXp(currentUser, completedSessionId);
@@ -697,25 +760,49 @@ async function initializePomodoro(root, currentUser) {
     render();
   }
 
-  function startTimer() {
+  async function startTimer() {
     if (timer.state === "running") return;
     if (timer.remainingSeconds <= 0) timer.remainingSeconds = durationFor(timer.mode);
-    if (!timer.activeSession) {
-      timer.activeSession = {
-        id: createId(),
-        mode: timer.mode,
-        subject: settings.subject,
-        startedAt: new Date().toISOString(),
-        elapsedSeconds: 0,
-        focusedSeconds: 0,
-        taskId: taskSelect.value || null,
-        taskTitle: taskSelect.selectedOptions[0]?.dataset.taskTitle || null,
-        taskCategory: taskSelect.selectedOptions[0]?.dataset.taskCategory || null,
-        focusNotes: focusNotesInput.value.trim(),
-        distractionNotes: distractionNotesInput.value.trim(),
-        segmentStartedAt: null
-      };
+
+    try {
+      if (timer.activeSession?.serverVerified) {
+        if (timer.state === "paused") {
+          await updateServerTimedStudySession(timer.activeSession.id, "resume");
+        }
+      } else {
+        if (timer.activeSession) {
+          timer.activeSession = null;
+          status.textContent = "An older local timer cannot earn verified progress. Starting a new server timer.";
+        }
+        const session = {
+          id: createId(),
+          mode: timer.mode,
+          subject: settings.subject,
+          taskId: taskSelect.value || null,
+          focusNotes: focusNotesInput.value.trim(),
+          distractionNotes: distractionNotesInput.value.trim()
+        };
+        const started = await startServerTimedStudySession(session);
+        timer.activeSession = {
+          ...session,
+          startedAt: started.startedAt,
+          elapsedSeconds: 0,
+          focusedSeconds: 0,
+          taskTitle: taskSelect.selectedOptions[0]?.dataset.taskTitle || null,
+          taskCategory: taskSelect.selectedOptions[0]?.dataset.taskCategory || null,
+          focusNotes: focusNotesInput.value.trim(),
+          distractionNotes: distractionNotesInput.value.trim(),
+          segmentStartedAt: null,
+          serverVerified: true
+        };
+      }
+    } catch (error) {
+      console.error("MELIO could not start the server timer.", error);
+      status.textContent = "A secure study timer needs a connection to MELIO. Reconnect and try again.";
+      render();
+      return;
     }
+
     timer.activeSession.segmentStartedAt = Date.now();
     timer.endsAt = Date.now() + timer.remainingSeconds * 1000;
     timer.state = "running";
@@ -726,11 +813,17 @@ async function initializePomodoro(root, currentUser) {
     intervalId = window.setInterval(tick, 250);
     render();
   }
-
-  function pauseTimer() {
+  async function pauseTimer() {
     if (timer.state !== "running" || timer.endsAt === null) return;
     if (timer.endsAt <= Date.now()) {
-      completeTimer();
+      await completeTimer();
+      return;
+    }
+    try {
+      await updateServerTimedStudySession(timer.activeSession.id, "pause");
+    } catch (error) {
+      console.error("MELIO could not pause the server timer.", error);
+      status.textContent = "The server could not confirm the pause. Your timer is still running.";
       return;
     }
     const now = Date.now();
@@ -748,19 +841,20 @@ async function initializePomodoro(root, currentUser) {
     persistTimer();
     render();
   }
-
-  function resetTimer() {
+  async function resetTimer() {
     if (timer.state === "running" && timer.endsAt !== null && timer.endsAt <= Date.now()) {
-      completeTimer();
+      await completeTimer();
       return;
     }
-    if (timer.activeSession) {
-      const saved = saveActiveSession(false, true, Date.now());
-      if (!saved.saved) {
-        status.textContent = "Could not save this skipped session. It is still on this page; try again.";
+    if (timer.activeSession?.serverVerified) {
+      try {
+        const skipped = await updateServerTimedStudySession(timer.activeSession.id, "skip");
+        addServerSkippedSession(skipped);
+      } catch (error) {
+        console.error("MELIO could not reset the server timer.", error);
+        status.textContent = "The server could not save this skipped session. Your timer has been kept.";
         return;
       }
-      renderSessions();
     }
     stopInterval();
     timer.state = "idle";
@@ -769,21 +863,23 @@ async function initializePomodoro(root, currentUser) {
     timer.remainingSeconds = durationFor(timer.mode);
     status.textContent = "Timer reset. Ready when you are.";
     persistTimer();
+    renderSessions();
     render();
   }
-
-  function skipTimer() {
+  async function skipTimer() {
     if (timer.state === "running" && timer.endsAt !== null && timer.endsAt <= Date.now()) {
-      completeTimer();
+      await completeTimer();
       return;
     }
-    if (timer.activeSession) {
-      const saved = saveActiveSession(false, true, Date.now());
-      if (!saved.saved) {
-        status.textContent = "Could not save this skipped session. It is still on this page; try again.";
+    if (timer.activeSession?.serverVerified) {
+      try {
+        const skipped = await updateServerTimedStudySession(timer.activeSession.id, "skip");
+        addServerSkippedSession(skipped);
+      } catch (error) {
+        console.error("MELIO could not skip the server timer.", error);
+        status.textContent = "The server could not save this skipped session. Your timer has been kept.";
         return;
       }
-      renderSessions();
     }
     stopInterval();
     const skippedMode = timer.mode;
@@ -794,9 +890,9 @@ async function initializePomodoro(root, currentUser) {
     timer.remainingSeconds = durationFor(timer.mode);
     status.textContent = `${MODE_LABELS[skippedMode]} skipped. ${MODE_LABELS[timer.mode]} selected.`;
     persistTimer();
+    renderSessions();
     render();
   }
-
   function selectPreset(presetName) {
     if (!PRESETS[presetName]) return;
     settings = normalizeSettings({ ...settings, ...PRESETS[presetName], preset: presetName });

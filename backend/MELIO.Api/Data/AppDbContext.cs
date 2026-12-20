@@ -60,6 +60,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         task.HasKey(entity => entity.Id);
         task.Property(entity => entity.Title).IsRequired().HasMaxLength(120);
         task.Property(entity => entity.Category).IsRequired().HasMaxLength(60);
+        task.Property(entity => entity.Description).IsRequired().HasMaxLength(500);
+        task.Property(entity => entity.Priority).IsRequired().HasMaxLength(10);
+        task.Property(entity => entity.DueDate);
         task.Property(entity => entity.CreatedAt).IsRequired();
         task.HasOne<User>()
             .WithMany()
@@ -78,6 +81,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         studySession.Property(entity => entity.DistractionNotes).HasMaxLength(2000);
         studySession.Property(entity => entity.StartedAt).IsRequired();
         studySession.Property(entity => entity.EndedAt).IsRequired();
+        studySession.Property(entity => entity.ServerVerified).IsRequired().HasDefaultValue(false);
+        studySession.Property(entity => entity.PausedAt);
+        studySession.Property(entity => entity.PausedSeconds).IsRequired().HasDefaultValue(0);
         studySession.HasOne<User>()
             .WithMany()
             .HasForeignKey(entity => entity.UserId)

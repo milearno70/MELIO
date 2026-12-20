@@ -33,7 +33,7 @@ public sealed class StudySessionsController(AppDbContext dbContext) : Controller
         }
 
         var query = dbContext.StudySessions.AsNoTracking()
-            .Where(session => session.UserId == userId);
+            .Where(session => session.UserId == userId && (session.Completed || session.Skipped));
         if (from.HasValue) query = query.Where(session => session.StartedAt >= from.Value);
         if (to.HasValue) query = query.Where(session => session.StartedAt < to.Value);
 
@@ -150,6 +150,130 @@ public sealed class StudySessionsController(AppDbContext dbContext) : Controller
         }
 
         return CreatedAtAction(nameof(GetById), new { id = session.Id }, ToResponse(session));
+    }
+
+    [HttpPost("start")]
+    [EndpointSummary("Start a server-timed study session")]
+    [ProducesResponseType<StudySessionResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<StudySessionResponse>> Start(
+        StartStudySessionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        if (request.Id == Guid.Empty || !Enum.IsDefined(request.Type) ||
+            string.IsNullOrWhiteSpace(request.Subject) || request.Subject.Trim().Length > 80)
+            return BadRequest(new { message = "Provide a valid session ID, type, and subject." });
+
+        var existing = await dbContext.StudySessions.AsNoTracking()
+            .SingleOrDefaultAsync(session => session.Id == request.Id, cancellationToken);
+        if (existing is not null)
+        {
+            if (existing.UserId == userId && existing.ServerVerified && !existing.Completed && !existing.Skipped)
+                return Ok(ToResponse(existing));
+            return Conflict(new { message = "This session ID is already in use." });
+        }
+
+        TaskItem? task = null;
+        if (request.TaskId.HasValue)
+        {
+            task = await dbContext.Tasks.AsNoTracking().SingleOrDefaultAsync(
+                item => item.Id == request.TaskId.Value && item.UserId == userId, cancellationToken);
+            if (task is null) return BadRequest(new { message = "The selected task is unavailable for this account." });
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var session = new StudySession
+        {
+            Id = request.Id, UserId = userId, TaskId = task?.Id,
+            TaskTitle = task?.Title, TaskCategory = task?.Category,
+            Type = request.Type, Subject = request.Subject.Trim(),
+            StartedAt = now, EndedAt = now, FocusedSeconds = 0,
+            Completed = false, Skipped = false, ServerVerified = true,
+            FocusNotes = NormalizeNote(request.FocusNotes),
+            DistractionNotes = NormalizeNote(request.DistractionNotes)
+        };
+        dbContext.StudySessions.Add(session);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return CreatedAtAction(nameof(GetById), new { id = session.Id }, ToResponse(session));
+    }
+
+    [HttpPost("{id:guid}/pause")]
+    public async Task<ActionResult<StudySessionResponse>> Pause(Guid id, CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        var session = await dbContext.StudySessions.SingleOrDefaultAsync(
+            item => item.Id == id && item.UserId == userId, cancellationToken);
+        if (session is null) return NotFound();
+        if (!session.ServerVerified || session.Completed || session.Skipped)
+            return Conflict(new { message = "This session is not active." });
+        if (session.PausedAt is null) session.PausedAt = DateTimeOffset.UtcNow;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Ok(ToResponse(session));
+    }
+
+    [HttpPost("{id:guid}/resume")]
+    public async Task<ActionResult<StudySessionResponse>> Resume(Guid id, CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        var session = await dbContext.StudySessions.SingleOrDefaultAsync(
+            item => item.Id == id && item.UserId == userId, cancellationToken);
+        if (session is null) return NotFound();
+        if (!session.ServerVerified || session.Completed || session.Skipped)
+            return Conflict(new { message = "This session is not active." });
+        if (session.PausedAt is { } pausedAt)
+        {
+            var pausedDuration = Math.Max(0, (int)Math.Floor((DateTimeOffset.UtcNow - pausedAt).TotalSeconds));
+            session.PausedSeconds = Math.Min(86400, session.PausedSeconds + pausedDuration);
+            session.PausedAt = null;
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        return Ok(ToResponse(session));
+    }
+
+    [HttpPost("{id:guid}/complete")]
+    public async Task<ActionResult<StudySessionResponse>> Complete(Guid id, CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        var session = await dbContext.StudySessions.SingleOrDefaultAsync(
+            item => item.Id == id && item.UserId == userId, cancellationToken);
+        if (session is null) return NotFound();
+        if (!session.ServerVerified) return Conflict(new { message = "This session was not started by the server timer." });
+        if (session.Skipped) return Conflict(new { message = "A skipped session cannot be completed." });
+        if (session.Completed) return Ok(ToResponse(session));
+        if (session.PausedAt is not null)
+            return Conflict(new { message = "Resume the timer before completing the session." });
+
+        var now = DateTimeOffset.UtcNow;
+        var elapsed = (int)Math.Floor((now - session.StartedAt).TotalSeconds) - session.PausedSeconds;
+        if (elapsed < 60 || elapsed > 86400)
+            return BadRequest(new { message = "A session must run for at least 60 seconds and no longer than 24 hours." });
+
+        session.EndedAt = now;
+        session.FocusedSeconds = session.Type == StudySessionType.Focus ? elapsed : 0;
+        session.Completed = true;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Ok(ToResponse(session));
+    }
+
+    [HttpPost("{id:guid}/skip")]
+    public async Task<ActionResult<StudySessionResponse>> Skip(Guid id, CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        var session = await dbContext.StudySessions.SingleOrDefaultAsync(
+            item => item.Id == id && item.UserId == userId, cancellationToken);
+        if (session is null) return NotFound();
+        if (!session.ServerVerified) return Conflict(new { message = "This session was not started by the server timer." });
+        if (session.Completed) return Conflict(new { message = "A completed session cannot be skipped." });
+        if (!session.Skipped)
+        {
+            session.EndedAt = DateTimeOffset.UtcNow;
+            session.Skipped = true;
+            session.PausedAt = null;
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        return Ok(ToResponse(session));
     }
 
     [HttpGet("summary")]

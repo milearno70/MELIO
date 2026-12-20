@@ -1,35 +1,37 @@
 # MELIO
 
-MELIO is a student study workspace built with a static HTML/CSS/Vanilla JavaScript frontend and an ASP.NET Core 10 Web API backed by SQL Server and Entity Framework Core.
+MELIO is a student study workspace with a static HTML/CSS/Vanilla JavaScript frontend, an ASP.NET Core 10 Web API, Entity Framework Core, and SQL Server.
 
-## Current application modules
+## Application modules
 
-- Account registration, login, JWT authentication, and authenticated profile lookup.
-- Dashboard and task CRUD.
-- Pomodoro timer, study-session recording, daily study goals, and activity summaries.
+- Registration, login, JWT authentication, and account profile.
+- SQL Server-backed dashboard and task planner with create, view, edit, complete, and delete.
+- Pomodoro timer, server-recorded study sessions, daily goals, and activity summaries.
 - Personal library with collections, tags, reading status, favorites, file uploads, covers, reader progress, and annotations.
-- Notes, study buddy/pet state and adoption preference, profile display name, appearance, and notification preferences are persisted through authenticated SQL Server APIs and synchronized across devices.
+- Notes, Mochi study companion, adoption preference, profile, appearance, and reminder preferences.
 
 ## Requirements
 
-- .NET SDK 10.0
-- SQL Server 2022 or a compatible SQL Server instance
-- Node.js 22+ (for JavaScript syntax checks only; the frontend has no build step)
-- A modern browser
+- .NET SDK 10
+- SQL Server 2022 or compatible SQL Server
+- Node.js 22+
+- Modern browser
+- Windows 10/11 x64 for optional desktop wrapper
 
 ## Backend setup (Windows)
 
-1. Create a database named `MELIO` in SQL Server. The existing core migrations create the original schema; the new workspace migration adds Notes, Pet state, and Preferences.
-2. Configure the connection string with .NET user-secrets:
+1. Create a database named `MELIO` in SQL Server.
+2. Configure connection and JWT secrets with .NET user-secrets:
 
    ```powershell
    cd backend/MELIO.Api
    dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=MELIO;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True"
    dotnet user-secrets set "Jwt:Key" "<a-random-secret-at-least-32-bytes>"
-   dotnet user-secrets set "Cors:AllowedOrigins:0" "http://localhost:5500"
+   dotnet user-secrets set "Cors:AllowedOrigins:0" "http://localhost:4173"
+   dotnet user-secrets set "Cors:AllowedOrigins:1" "http://127.0.0.1:4173"
    ```
 
-3. Apply migrations and start the API. Use the EF migration command below (recommended):
+3. Apply migrations and start the API:
 
    ```powershell
    dotnet tool install --global dotnet-ef --version 10.0.13
@@ -37,43 +39,56 @@ MELIO is a student study workspace built with a static HTML/CSS/Vanilla JavaScri
    dotnet run
    ```
 
-The API uses SQL Server. Do not use SQLite connection strings with this project.
+The API uses SQL Server; do not configure SQLite. For manual SQL deployment, use the ordered scripts in `database/migrations`. Prefer EF migrations so `__EFMigrationsHistory` stays aligned.
 
-The command above applies the workspace-data migration too. If you prefer SSMS or `sqlcmd`, use the equivalent idempotent script below instead of running the new migration manually first (the script also registers its migration ID in `__EFMigrationsHistory`):
+## Docker deployment
 
-```powershell
-sqlcmd -S localhost -d MELIO -E -b -i ../../database/migrations/20261219_AddAccountWorkspaceData.sql
-```
-
-If you use SSMS, open and execute `database/migrations/20261219_AddAccountWorkspaceData.sql` against the `MELIO` database. The script creates the Notes, Pet state, and Preferences tables and can be re-run safely. It assumes the existing core `dbo.Users` table and the existing MELIO schema are already present.
-
-## Docker setup
-
-For a containerized SQL Server, API, and frontend stack, see [docs/deployment.md](docs/deployment.md):
+See [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md).
 
 ```bash
 cp .env.example .env
-# Set Jwt__Key and MSSQL_SA_PASSWORD in .env
+# Set unique Jwt__Key and MSSQL_SA_PASSWORD values in .env
 docker compose up --build -d
-curl http://localhost:5500/api/health
+curl --fail http://localhost:5500/api/health
 ```
 
-The Compose default uses SQL Server Developer edition for development and testing only. Production requires a properly licensed SQL Server edition and HTTPS termination at a trusted reverse proxy or Cloudflare Tunnel.
+The Compose SQL Server Developer edition is for development/testing only. Production needs a properly licensed SQL Server edition, HTTPS, managed secrets, monitoring, and off-host backups.
 
-## Frontend setup
+## Frontend development
 
-Serve the `frontend` directory from a local static web server. The default local API URL is `https://localhost:7259`; update `frontend/js/config.js` if your ASP.NET Core HTTPS launch URL differs. The configured frontend origin must match one of the API's `Cors:AllowedOrigins` entries.
+Serve `frontend` on `http://localhost:4173`. The default API URL is `https://localhost:7259`; change `frontend/js/config.js` only if your API launch URL differs. The origin must be included in the API CORS allow-list. Docker Compose serves frontend and API on `http://localhost:5500`.
 
-## Build checks
+## Windows desktop wrapper
 
-GitHub Actions restores and builds the .NET 10 API, checks the EF Core model snapshot against migrations, runs API controller tests, validates Docker Compose configuration, and checks the syntax of all application JavaScript modules. These checks do not replace a live SQL Server deployment test or browser end-to-end test.
+The Electron wrapper packages the web frontend; ASP.NET Core API and SQL Server remain separate services.
 
-## Important release gaps
+```powershell
+npm install
+$env:MELIO_API_BASE_URL = "https://localhost:7259"
+npm run desktop:start
+npm run desktop:build:win
+```
 
-Before calling this production-ready, complete and verify:
-- Expand automated API tests beyond Notes to cover authentication, task ownership, study sessions, Library upload/download, and cross-user isolation; add browser end-to-end tests.
-- Configure the production domain, HTTPS termination, licensed SQL Server, secret management, monitoring, and off-host backups.
-- Run the full stack against a real SQL Server instance and verify migrations, backup/restore, file persistence, and browser flows on a clean database and an existing database backup.
-- Define password reset delivery and notification delivery; the current UI preferences are not a delivery service.
+See [desktop/README.md](desktop/README.md). Windows CI built the unsigned x64 installer, silently installed it, launched it, and verified the local frontend server. The smoke test does not verify connectivity to your own deployed API or your personal Windows PC.
+
+## Automated verification
+
+Latest branch CI: [run #193 — all four jobs passed](https://github.com/milearno70/MELIO/actions/runs/50665252737).
+
+- .NET 10 restore/build, EF model snapshot check, and 16 API tests.
+- JavaScript syntax checks.
+- Mocked Chromium UI workflows.
+- Docker Compose deployment, SQL Server migrations/API smoke test, and four full-stack Chromium scenarios covering Tasks ownership/CRUD, Pomodoro server timer lifecycle, Library file/reader workflows and ownership, and Mochi anti-spoofing.
+- Windows installer install/launch smoke test: [Windows run #19](https://github.com/milearno70/MELIO/actions/runs/50663777052).
+
+See [docs/TEST_REPORT.md](docs/TEST_REPORT.md) for scope and evidence.
+
+## Known release limitations
+
+- Legacy study-session imports remain available for compatibility but are marked unverified and cannot grant Mochi XP. Pomodoro uses server-owned timer endpoints; elapsed time is verified, not human attention.
+- Additional full-stack scenarios for Notes, pet-care actions, and Settings, plus Library collection/cover/file-replacement edge cases, are not yet covered.
+- Password-reset email and actual reminder delivery require an external provider and a secure token/notification lifecycle; neither is implemented.
+- A Windows runner has passed installation/launch, but target-PC installation and connection to a real deployed API require the deployment environment.
+- Production domain/TLS, licensed SQL Server, managed secrets, monitoring, backups, and restore drills remain deployment responsibilities.
 
 Never commit secrets, production JWT keys, database passwords, user data, or uploaded library files.
