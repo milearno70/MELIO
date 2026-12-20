@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using MELIO.Api.Data;
 using MELIO.Api.DTOs;
@@ -95,7 +96,10 @@ public sealed class TasksController(AppDbContext dbContext) : ControllerBase
         if (!hasUpdate ||
             (request.Title is not null && string.IsNullOrWhiteSpace(request.Title)) ||
             (request.Category is not null && string.IsNullOrWhiteSpace(request.Category)) ||
-            (request.Priority is not null && !IsValidPriority(request.Priority)))
+            (request.Priority is not null && !IsValidPriority(request.Priority)) ||
+            (request.DueDate is not null && request.DueDate.Length > 0 &&
+                !DateOnly.TryParseExact(request.DueDate, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out _)))
         {
             return BadRequest(new { message = "Provide at least one valid task field to update." });
         }
@@ -104,7 +108,10 @@ public sealed class TasksController(AppDbContext dbContext) : ControllerBase
         if (request.Description is not null) task.Description = request.Description.Trim();
         if (request.Category is not null) task.Category = request.Category.Trim();
         if (request.Priority is not null) task.Priority = request.Priority;
-        if (request.DueDate.HasValue) task.DueDate = request.DueDate;
+        if (request.DueDate is not null)
+            task.DueDate = request.DueDate.Length == 0
+                ? null
+                : DateOnly.ParseExact(request.DueDate, "yyyy-MM-dd", CultureInfo.InvariantCulture);
         if (request.IsCompleted.HasValue) task.IsCompleted = request.IsCompleted.Value;
 
         await dbContext.SaveChangesAsync(cancellationToken);
