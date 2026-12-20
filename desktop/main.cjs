@@ -122,7 +122,7 @@ function createWindow() {
   });
 
   mainWindow.webContents.on("will-navigate", (event, url) => {
-    if (!url.startsWith(LOCAL_ORIGIN)) {
+    if (!isLocalAppUrl(url)) {
       event.preventDefault();
       void shell.openExternal(url);
     }
