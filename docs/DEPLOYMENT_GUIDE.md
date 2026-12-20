@@ -64,7 +64,7 @@ For a new database, apply all EF migrations:
 dotnet ef database update
 ```
 
-The planner extension is migration `20261220120000_ExpandPlannerTasks`. An idempotent SQL Server script is also provided at `database/migrations/20261220_ExpandPlannerTasks.sql`; apply it after the existing core Tasks table and earlier workspace migration exist. Prefer EF migrations or the migration bundle so `__EFMigrationsHistory` remains aligned.
+The planner extension is migration `20261220120000_ExpandPlannerTasks`. The server-timed Pomodoro lifecycle is migration `20261220180000_AddServerTimedStudySessions`. Idempotent SQL Server scripts are provided at `database/migrations/20261220_ExpandPlannerTasks.sql` and `database/migrations/20261220_AddServerTimedStudySessions.sql`. Apply them after the original core schema and account-workspace migration exist. Prefer EF migrations or the migration bundle so `__EFMigrationsHistory` remains aligned.
 
 ## Stop and preserve data
 
