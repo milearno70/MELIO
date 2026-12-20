@@ -166,8 +166,14 @@ public sealed class StudySessionsController(AppDbContext dbContext) : Controller
             string.IsNullOrWhiteSpace(request.Subject) || request.Subject.Trim().Length > 80)
             return BadRequest(new { message = "Provide a valid session ID, type, and subject." });
 
-        if (await dbContext.StudySessions.AnyAsync(session => session.Id == request.Id, cancellationToken))
+        var existing = await dbContext.StudySessions.AsNoTracking()
+            .SingleOrDefaultAsync(session => session.Id == request.Id, cancellationToken);
+        if (existing is not null)
+        {
+            if (existing.UserId == userId && existing.ServerVerified && !existing.Completed && !existing.Skipped)
+                return Ok(ToResponse(existing));
             return Conflict(new { message = "This session ID is already in use." });
+        }
 
         TaskItem? task = null;
         if (request.TaskId.HasValue)
