@@ -44,6 +44,7 @@ The API uses SQL Server. Do not use SQLite connection strings with this project.
 For manual SSMS/sqlcmd deployment, apply the idempotent scripts in order after the original core schema exists:
 - `database/migrations/20261219_AddAccountWorkspaceData.sql`
 - `database/migrations/20261220_ExpandPlannerTasks.sql`
+- `database/migrations/20261220_AddServerTimedStudySessions.sql`
 
 Prefer `dotnet ef database update` for new installations so EF migration history remains aligned with the model.
 
