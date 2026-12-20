@@ -60,6 +60,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         task.HasKey(entity => entity.Id);
         task.Property(entity => entity.Title).IsRequired().HasMaxLength(120);
         task.Property(entity => entity.Category).IsRequired().HasMaxLength(60);
+        task.Property(entity => entity.Description).IsRequired().HasMaxLength(500);
+        task.Property(entity => entity.Priority).IsRequired().HasMaxLength(10);
+        task.Property(entity => entity.DueDate);
         task.Property(entity => entity.CreatedAt).IsRequired();
         task.HasOne<User>()
             .WithMany()
