@@ -3,48 +3,68 @@
 **Audit date:** 2026-12-20  
 **Repository:** milearno70/MELIO  
 **Audit branch:** feature/melio-complete-audit  
-**Scope:** Static repository inspection and source-level contract review. This is not a claim of full runtime acceptance.
+**Scope:** Repository source inspection, implementation changes, and CI/browser/desktop verification where available. This is not a claim of full production acceptance.
 
 ## Architecture confirmed
-- Frontend: static HTML, CSS, Vanilla JavaScript modules.
+
+- Frontend: static HTML, CSS, and Vanilla JavaScript modules.
 - Backend: ASP.NET Core Web API targeting .NET 10.
 - Persistence: Entity Framework Core with Microsoft SQL Server provider and SQL Server migrations.
 - Authentication: JWT bearer authentication and ASP.NET Identity password hashing.
 - Deployment: Docker Compose with SQL Server, migration bundle, API, and Nginx frontend.
-- Desktop packaging: no Electron, Tauri, WPF, WinForms, solution, or desktop packaging project was found in the repository tree. The current deliverable is a web application.
+- Desktop: a new Electron wrapper packages the existing frontend and serves it from a loopback HTTP origin; API and SQL Server remain separate services.
 
-## Confirmed findings
+## Findings and implementation status
 
-### High — Task planner is not backed by the task API
-`frontend/js/pages/tasks.js` reads and writes a browser-storage key (`planner-tasks`) and seeds default sample tasks when no saved value exists. In contrast, `frontend/js/pages/dashboard.js` uses `/api/tasks`. The backend task model and DTOs only persist title, category, completion, and creation time; the planner UI additionally edits description, priority, and due date. Consequently, the full planner and dashboard are separate sources of truth, and the planner's edits are not account-synchronized or stored in SQL Server.
+### High — Planner and dashboard used different task stores
+**Status: Implemented on this branch.**
 
-### High — Pet progression is client-authoritative
-`PetStateController.Put` accepts client-submitted XP, level, treats, happiness, energy, reward claims, and awarded-session identifiers, with bounds but without deriving rewards from trusted server-side study records. Bounds prevent extreme values, not a motivated authenticated user from submitting fabricated progress. This requires a server-authoritative pet action/reward design before treating rewards as tamper-resistant.
+The planner previously stored sample and user tasks in browser localStorage while the dashboard used `/api/tasks`. The TaskItem entity, DTOs, API, EF migration, SQL script, and planner page have been extended so title, description, category, priority, due date, completion, and creation time are stored through the authenticated SQL Server API. Dashboard completion and Pomodoro task selection continue to use the same endpoint. The planner page no longer seeds sample tasks or uses localStorage as its source of truth.
 
-### Medium — Profile and preference browser cache is not user-scoped
-`frontend/js/core/preferences.js` stores profile, appearance, and reminder settings under fixed localStorage keys. The settings page also synchronizes values to `/api/preferences`, but the browser cache is shared by browser profile rather than namespaced by authenticated user. Switching accounts in the same browser can briefly expose stale display/preferences until the server response replaces them.
+### High — Pet progression trusted client-supplied counters
+**Status: Server-side calculation implemented; session-source integrity remains a security limitation.**
+
+Pet XP, level, awarded focus-session IDs, reward eligibility, and treat totals are now recalculated by the API from persisted completed focus-session rows and validated care/reward transitions. The browser no longer increments XP or sends authoritative XP/level/treat totals. Reward IDs are checked against server-side eligibility and legacy claims are filtered.
+
+Important limitation: the existing study-session create endpoint still accepts client-submitted start/end timestamps and focused duration. The pet calculations run on the server, but an authenticated client can still attempt to submit fabricated historical session records. A server-owned timer lifecycle is required before describing progression as fully tamper-resistant.
+
+### Medium — Preference cache was shared between browser accounts
+**Status: Implemented on this branch.**
+
+Profile, appearance, and reminder-preference local cache keys are now namespaced by the authenticated user ID. Settings reads/writes and shell application pass the current user context. Account API data remains the cross-device source of truth.
 
 ### Medium — Settings explanatory copy was stale
-The settings page claimed preferences were browser-only and account sync was not connected, while `settings.js` already reads and writes `/api/preferences`. The copy was corrected to explain that settings sync to the account and reminder delivery is not implemented.
+**Status: Implemented.**
+
+Settings copy now says preferences sync to the MELIO account and explicitly distinguishes saved reminder preferences from actual email/push delivery.
 
 ### Medium — Password reset is not implemented
-No backend password-reset token or delivery endpoint was found. The reset page previously presented a form without a functional handler. It has been changed to disclose the missing email delivery dependency and direct users back to login rather than implying a reset was sent.
+**Status: Explicitly disclosed; external dependency remains.**
 
-### Medium — Automated test coverage is narrow
-Only one test source file exists, containing two Notes controller tests. The tests use EF Core InMemory, not SQL Server. There are no browser end-to-end tests in the repository. CI checks .NET build, model snapshot drift, JS syntax, Docker builds/compose and a SQL Server/API smoke test; these are useful but do not prove each interactive browser workflow.
+No backend reset-token/email delivery endpoint was found. The UI no longer implies that a reset email was sent. A real email provider and secure token lifecycle are still required.
 
-### Medium — Desktop package is absent
-No standalone Windows desktop host or installer/publish configuration was found. Current project is a browser-served web application.
+### Medium — Automated tests were narrow
+**Status: Expanded; more coverage remains.**
+
+Added API controller tests for task CRUD/ownership, pet reward calculations, preference isolation, and study-session idempotency/ownership/validation. Existing Notes tests remain. Added a Chromium Playwright workflow for planner create/edit/complete/delete; it uses a mocked API, so it verifies the real browser UI but not the full backend/database integration.
+
+### Medium — No desktop package existed
+**Status: Electron wrapper and Windows installer workflow added; runtime verification pending.**
+
+The new desktop host uses context isolation, sandboxing, disabled Node integration, a loopback static server, and HTTPS API configuration. The Windows CI workflow builds an x64 NSIS installer. It is a wrapper around the existing web app, not a separate native Windows UI. The installer must still complete CI and be smoke-tested on Windows.
 
 ## Areas inspected
-Repository tree (439 files), frontend pages/modules, authentication flow, task API/model/DTO, notes, study-session API, pet-state API/client module, preferences API/client module, Library controller and file storage, SQL Server configuration, Docker Compose, CI workflow, tests, deployment guide.
 
-## Important security observations
-- API controllers for tasks, notes, study sessions, pet state, preferences, and Library use authenticated user identity for ownership-scoped access in the inspected code.
+Repository tree, frontend pages/modules, authentication flow, task API/model/DTO, notes, study-session API, pet-state API/client module, preferences API/client module, Library controller and file storage, SQL Server configuration, Docker Compose, CI workflow, test project, and deployment documentation.
+
+## Security observations
+
+- Task, note, study-session, pet-state, preference, and Library controller access is scoped to the authenticated user in the inspected code.
 - Library file storage is configured outside the public web root, uses per-user directories, file size/type/signature checks, and authenticated controller actions.
-- Authentication endpoints now have an IP fixed-window rate-limit policy (10 requests per 5 minutes) applied to login and registration. This policy is a basic abuse control, not a complete credential-stuffing defense.
-- Pet progression remains client-authoritative as described above.
-- Production secrets and real SQL Server credentials were not available for live verification.
+- Login and registration use an IP fixed-window rate-limit policy (10 requests per 5 minutes). This is a basic abuse control, not a complete credential-stuffing defense.
+- Pet XP/reward arithmetic is server-side, but study-session creation is still client-submitted as described above.
+- Production secrets and a real SQL Server environment were not available for direct manual verification.
 
-## Status
-The audit identified concrete architectural inconsistencies and release gaps. Do not label MELIO production-ready until the remaining tasks and runtime checks in `REMAINING_TASKS.md` are completed.
+## Acceptance status
+
+MELIO has materially improved, but it must not be labelled production-ready until the remaining security, SQL Server integration, full-stack browser, desktop runtime, and external-service tasks in [REMAINING_TASKS.md](REMAINING_TASKS.md) are completed.

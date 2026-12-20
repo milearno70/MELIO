@@ -3,30 +3,39 @@
 **Date:** 2026-12-20  
 **Branch:** feature/melio-complete-audit
 
-## Tests executed during this audit
-- Repository tree and source inspection through GitHub repository APIs.
-- Reviewed CI workflow definition and existing test source.
-- Reviewed endpoint/model/DTO correspondence for tasks, study sessions, preferences, pet state, and Library.
-- Reviewed Docker Compose and deployment instructions.
+## Automated tests added
 
-## Runtime test results
-| Check | Result | Evidence |
-|---|---|---|
-| Local .NET restore/build | Not run locally | GitHub Actions branch run #85 is performing remote restore/build; restore passed and build was still running at report update. |
-| Local unit tests | Not run | Same environment limitation. |
-| SQL Server migration against clean database | Not run | No live SQL Server instance/credentials available. |
-| SQL Server migration against existing database | Not run | No existing database/backup available. |
-| Browser workflows / Playwright | Not run | No browser automation runtime attached to this execution; CI does not include Playwright. |
-| Actual file upload/download | Not run | Requires running API, SQL Server, and filesystem-backed storage. |
-| Windows desktop launch/package | Not applicable / not run | No desktop project or installer was found in the repository tree. |
+- `TasksControllerTests`: create, update, clear due date, complete, delete, invalid priority, empty patch, and user ownership.
+- `PetStateControllerTests`: server-derived XP/level/treats/session IDs and rejection of an unearned focus reward.
+- `PreferencesControllerTests`: per-account preference storage and default isolation for another user.
+- `StudySessionsControllerTests`: idempotent session creation, ownership isolation, and focused-time validation.
+- Existing `NotesControllerTests`: note persistence/user isolation and invalid payload rejection.
+- `tests/e2e/tasks.spec.js`: Chromium workflow for planner create/edit/complete/delete using API route mocks.
 
-## Existing automated test coverage
-- One test source file: `tests/MELIO.Api.Tests/NotesControllerTests.cs`.
-- Two tests: note persistence/user isolation and invalid note payload rejection.
-- Test provider is EF Core InMemory; this does not verify SQL Server-specific behavior.
+The .NET tests use EF Core InMemory. They do not replace SQL Server integration tests. The Playwright test runs a real Chromium browser against the static frontend, but the API is mocked; it does not prove end-to-end SQL Server behavior.
 
-## CI
-The repository workflow `.github/workflows/ci.yml` defines .NET restore/build, EF model snapshot check, test execution, JavaScript syntax checks, Docker builds, Compose validation, and a SQL Server/API health smoke test. A push-triggered run for this audit branch is active: [GitHub Actions run #85](https://github.com/milearno70/MELIO/actions/runs/50660258418). At the latest inspection, the Vanilla JS syntax job passed, .NET restore passed, .NET build was in progress, and Docker Compose validation was in progress. No final CI conclusion is claimed yet.
+## CI checks
+
+The branch CI workflow covers .NET restore/build, EF model snapshot drift, .NET tests, JavaScript syntax, Docker/Compose validation, and SQL Server/API deployment smoke testing. A separate browser job installs Chromium on Ubuntu 24.04 and runs Playwright. A separate Windows workflow builds an x64 NSIS installer.
+
+Latest run status must be read from the branch's current GitHub Actions runs; queued or in-progress jobs are not treated as passing. Earlier browser attempt #131 failed before tests because Playwright 1.57 did not support the runner's Ubuntu 26.04 image. The CI browser job was changed to Ubuntu 24.04; the subsequent run is the relevant result.
+
+## Manual/runtime checks not yet established
+
+| Check | Status |
+|---|---|
+| Local .NET build/tests | Not run in this execution environment |
+| SQL Server migration on a clean database | Awaiting CI smoke test and manual verification |
+| SQL Server migration on an existing user database/backup | Not run |
+| Full-stack browser flows against live API + SQL Server | Not run; current Playwright test mocks API |
+| Library upload/download against live filesystem-backed API | Not run |
+| Windows installer launch on a Windows desktop | Packaging workflow added; installer build and runtime smoke test must complete |
+| Backup/restore drill | Not run |
+
+## Security caveat
+
+Pet XP and reward calculations are now performed by the API using persisted completed focus-session rows. However, the current session-recording endpoint still accepts client-supplied session timestamps and focused duration. A server-owned timer start/pause/complete lifecycle is still needed to prevent forged historical session records from contributing to rewards.
 
 ## Conclusion
-The available evidence is static/source-level only. Acceptance criteria requiring live execution remain unverified.
+
+The branch now contains meaningful implementation and automated coverage, but acceptance is not complete until the current CI runs pass and the outstanding SQL Server, full-stack browser, Library, Windows runtime, and security checks are completed.
