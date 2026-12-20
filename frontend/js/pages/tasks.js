@@ -122,6 +122,7 @@ async function initializeTasks(root) {
       render();
     } catch (error) {
       showError(error, action);
+      render();
     }
   }
 
@@ -291,16 +292,18 @@ async function initializeTasks(root) {
       form.elements.namedItem("title").focus();
       return;
     }
+    const dueDate = String(formData.get("dueDate"));
     const payload = {
       title,
       description: String(formData.get("description")).trim(),
       category: String(formData.get("category")),
       priority: String(formData.get("priority")),
-      dueDate: String(formData.get("dueDate")) || null
+      dueDate: dueDate || null
     };
     setBusy(true);
     try {
       if (editingId) {
+        payload.dueDate = dueDate;
         const updated = await apiRequest(`/api/tasks/${editingId}`, {
           method: "PATCH",
           body: JSON.stringify(payload)
