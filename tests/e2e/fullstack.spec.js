@@ -27,6 +27,7 @@ test("real Chromium manages SQL Server tasks and enforces account ownership", as
   const first = await registerUser(request, "tasks");
   const second = await registerUser(request, "other");
   await openAsUser(page, first.token);
+  page.on("dialog", (dialog) => dialog.accept());
   await page.goto("/tasks.html");
   await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
 
@@ -143,4 +144,84 @@ test("SQL Server pet XP ignores forged historical sessions and credits server el
   const canonicalPet = await earned.json();
   expect(canonicalPet.xp).toBe(10);
   expect(canonicalPet.awardedFocusSessionIds).toContain(sessionId);
+});
+
+test("SQL Server Library upload, metadata, annotations and downloads are account-isolated", async ({ request }) => {
+  const owner = await registerUser(request, "library");
+  const other = await registerUser(request, "library-other");
+  const headers = auth(owner.token);
+  const fileText = "MELIO private library integration file.";
+  const uploaded = await request.post("/api/library/materials", {
+    headers,
+    multipart: {
+      title: "MELIO Integration Notes",
+      category: "Programming",
+      status: "ToRead",
+      progressPercent: "0",
+      file: {
+        name: "integration-notes.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from(fileText, "utf8")
+      }
+    }
+  });
+  expect(uploaded.status()).toBe(201);
+  const material = await uploaded.json();
+  expect(material.hasFile).toBe(true);
+
+  const download = await request.get(`/api/library/materials/${material.id}/download`, { headers });
+  expect(download.status()).toBe(200);
+  expect(await download.text()).toBe(fileText);
+
+  const hiddenMaterial = await request.get(`/api/library/materials/${material.id}`, {
+    headers: auth(other.token)
+  });
+  expect(hiddenMaterial.status()).toBe(404);
+  const hiddenFile = await request.get(`/api/library/materials/${material.id}/download`, {
+    headers: auth(other.token)
+  });
+  expect(hiddenFile.status()).toBe(404);
+
+  const updated = await request.put(`/api/library/materials/${material.id}`, {
+    headers,
+    data: {
+      title: "Updated MELIO Integration Notes",
+      author: "MELIO",
+      description: "Saved through the SQL Server-backed Library API.",
+      category: "Programming",
+      status: "Reading",
+      progressPercent: 25,
+      collectionId: null,
+      tags: ["CI"]
+    }
+  });
+  expect(updated.status()).toBe(200);
+  expect((await updated.json()).title).toBe("Updated MELIO Integration Notes");
+
+  const favorite = await request.patch(`/api/library/materials/${material.id}/favorite`, {
+    headers,
+    data: { isFavorite: true }
+  });
+  expect(favorite.status()).toBe(200);
+  expect((await favorite.json()).isFavorite).toBe(true);
+
+  const annotation = await request.post(`/api/library/materials/${material.id}/reader-annotations`, {
+    headers,
+    data: { kind: "Note", pageNumber: 1, text: "Review this section.", boundsJson: null }
+  });
+  expect(annotation.status()).toBe(201);
+  const annotations = await request.get(`/api/library/materials/${material.id}/reader-annotations`, { headers });
+  expect(annotations.status()).toBe(200);
+  expect(await annotations.json()).toHaveLength(1);
+
+  const hiddenAnnotations = await request.get(
+    `/api/library/materials/${material.id}/reader-annotations`,
+    { headers: auth(other.token) }
+  );
+  expect(hiddenAnnotations.status()).toBe(404);
+
+  const deleted = await request.delete(`/api/library/materials/${material.id}`, { headers });
+  expect(deleted.status()).toBe(204);
+  const afterDelete = await request.get(`/api/library/materials/${material.id}`, { headers });
+  expect(afterDelete.status()).toBe(404);
 });

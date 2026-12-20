@@ -19,7 +19,7 @@ The .NET tests use EF Core InMemory. They do not replace SQL Server integration 
 ## Browser tests
 
 - `tests/e2e/tasks.spec.js` uses real Chromium to verify planner create/edit/deadline clearing/complete/delete, account-scoped preference cache behavior, and Pomodoro start/completion UI with API mocks.
-- `tests/e2e/fullstack.spec.js` runs Chromium against the real Docker Compose frontend, API, and SQL Server. It covers authenticated task CRUD and account isolation, Pomodoro start/pause/resume/skip, rejection of forged legacy session XP, and server-derived XP after a real elapsed focus session.
+- `tests/e2e/fullstack.spec.js` runs Chromium and authenticated API requests against the real Docker Compose frontend, API, and SQL Server. It covers task CRUD and account isolation, Pomodoro start/pause/resume/skip, Library upload/download/metadata/favorites/annotations and file ownership, rejection of forged legacy session XP, and server-derived XP after a real elapsed focus session.
 
 The mocked suite provides fast UI feedback. The full-stack suite is the end-to-end evidence for real API/database integration; its verified focus test waits at least 60 seconds for the server timer.
 

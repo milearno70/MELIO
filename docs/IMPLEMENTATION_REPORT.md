@@ -31,7 +31,7 @@
 - Added Preferences tests for per-account isolation.
 - Added Study Sessions tests for idempotency, ownership, and focused-time validation.
 - Added Library file-storage tests for per-user private storage, valid reads/deletion, and invalid PDF signature rejection.
-- Added Playwright Chromium coverage for planner create/edit/complete/delete. The browser is real; API responses are mocked.
+- Added Playwright Chromium coverage for mocked planner/Pomodoro UI and a full-stack suite against real Docker Compose, SQL Server, and ASP.NET Core for task CRUD/ownership, Pomodoro lifecycle, Library upload/download/metadata/annotations, and pet reward anti-spoofing.
 - Added CI browser workflow and pinned its runner to Ubuntu 24.04 because the Playwright release in use does not support the then-default Ubuntu 26.04 image.
 
 ### Windows desktop wrapper
