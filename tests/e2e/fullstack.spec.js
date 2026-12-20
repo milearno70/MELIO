@@ -81,7 +81,7 @@ test("real Chromium Pomodoro start, pause, resume and skip use server-owned time
 
   const localSessions = await page.evaluate((key) =>
     JSON.parse(localStorage.getItem(key) || "[]"),
-  `study-sessions:${account.user.id}`);
+  `melio:study-sessions:${encodeURIComponent(account.user.id)}`);
   expect(localSessions).toHaveLength(1);
   expect(localSessions[0].skipped).toBe(true);
   const persisted = await request.get(`/api/study-sessions/${localSessions[0].id}`, {
