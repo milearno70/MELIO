@@ -22,11 +22,11 @@
 The planner previously stored sample and user tasks in browser localStorage while the dashboard used `/api/tasks`. The TaskItem entity, DTOs, API, EF migration, SQL script, and planner page have been extended so title, description, category, priority, due date, completion, and creation time are stored through the authenticated SQL Server API. Dashboard completion and Pomodoro task selection continue to use the same endpoint. The planner page no longer seeds sample tasks or uses localStorage as its source of truth.
 
 ### High — Pet progression trusted client-supplied counters
-**Status: Server-side calculation implemented; session-source integrity remains a security limitation.**
+**Status: Server-owned timer lifecycle implemented on this branch.**
 
 Pet XP, level, awarded focus-session IDs, reward eligibility, and treat totals are now recalculated by the API from persisted completed focus-session rows and validated care/reward transitions. The browser no longer increments XP or sends authoritative XP/level/treat totals. Reward IDs are checked against server-side eligibility and legacy claims are filtered.
 
-Important limitation: the existing study-session create endpoint still accepts client-submitted start/end timestamps and focused duration. The pet calculations run on the server, but an authenticated client can still attempt to submit fabricated historical session records. A server-owned timer lifecycle is required before describing progression as fully tamper-resistant.
+The Pomodoro UI now starts and pauses/resumes/completes sessions through authenticated server endpoints. The server stamps start/end times and derives active focused seconds; old client-submitted session imports are marked unverified and excluded from pet XP. This blocks fabricated historical session records from generating rewards. It cannot prove that a person was attentive during a running timer, but the credited duration can no longer be backdated or supplied by the browser.
 
 ### Medium — Preference cache was shared between browser accounts
 **Status: Implemented on this branch.**
