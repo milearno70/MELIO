@@ -27,8 +27,8 @@ MELIO is a student study workspace built with a static HTML/CSS/Vanilla JavaScri
    cd backend/MELIO.Api
    dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=MELIO;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True"
    dotnet user-secrets set "Jwt:Key" "<a-random-secret-at-least-32-bytes>"
-   dotnet user-secrets set "Cors:AllowedOrigins:0" "http://localhost:5500"
-   dotnet user-secrets set "Cors:AllowedOrigins:1" "http://127.0.0.1:5500"
+   dotnet user-secrets set "Cors:AllowedOrigins:0" "http://localhost:4173"
+   dotnet user-secrets set "Cors:AllowedOrigins:1" "http://127.0.0.1:4173"
    ```
 
 3. Apply all EF Core migrations and start the API:

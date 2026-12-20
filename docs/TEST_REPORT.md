@@ -5,12 +5,12 @@
 
 ## Automated tests added
 
-The .NET test project now contains 13 controller/service tests across:
+The .NET test project now contains 16 controller/service tests across:
 - **AuthControllerTests** — registration, password hashing, login, invalid credentials, and duplicate normalized email.
 - **TasksControllerTests** — create, update, deadline clearing, completion, delete, invalid priority, empty patch, and owner isolation.
 - **PetStateControllerTests** — server-derived XP/level/treats/session IDs and rejection of an unearned focus reward.
 - **PreferencesControllerTests** — per-account preference storage and default isolation for another user.
-- **StudySessionsControllerTests** — idempotent session creation, ownership isolation, and focused-time validation.
+- **StudySessionsControllerTests** — idempotent legacy imports, ownership isolation, focused-time validation, server-derived elapsed time with pause subtraction, rejection of forged legacy verification, and paused/foreign-account completion protection.
 - **LibraryFileStorageTests** — private per-user storage, valid read/delete, and rejection/removal of a file with a forged PDF signature.
 - Existing **NotesControllerTests** — persistence/user isolation and invalid payload rejection.
 
