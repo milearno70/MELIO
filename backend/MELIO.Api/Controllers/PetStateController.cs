@@ -85,13 +85,21 @@ public sealed class PetStateController(AppDbContext db) : ControllerBase
                 return BadRequest(new { message = "Pet care values must come from one valid care action." });
             }
 
+            var progress = await GetVerifiedProgress(userId, ct);
+            oldClaims.RemoveWhere(id => id switch
+            {
+                "focus-friend" => progress.Count < 3,
+                "gentle-care" => oldFeedCount < 3,
+                "happy-heart" => oldHappiness < 90,
+                _ => true
+            });
+
             var currentTreats = Math.Clamp(4 + oldClaims.Count - oldFeedCount, 0, 99);
             if (feedCount > oldFeedCount && currentTreats == 0)
             {
                 return BadRequest(new { message = "Your study buddy has no treats left." });
             }
 
-            var progress = await GetVerifiedProgress(userId, ct);
             var claims = new HashSet<string>(oldClaims, StringComparer.Ordinal);
             foreach (var reward in requestedRewards.EnumerateArray())
             {
