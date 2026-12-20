@@ -143,7 +143,8 @@ app.whenReady().then(async () => {
 
   try {
     const apiUrl = new URL(API_BASE_URL);
-    if (apiUrl.protocol !== "https:") throw new Error("The API URL must use HTTPS.");
+    if (apiUrl.protocol !== "https:" || apiUrl.username || apiUrl.password)
+      throw new Error("The API URL must use HTTPS and must not contain credentials.");
     await startStaticServer();
     createWindow();
   } catch (error) {
