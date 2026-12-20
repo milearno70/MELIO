@@ -81,7 +81,7 @@ The desktop host serves the app from `http://127.0.0.1:5500`; configure that exa
 npm run desktop:build:win
 ```
 
-See [desktop/README.md](desktop/README.md). GitHub Actions has successfully built and uploaded a Windows x64 installer artifact (unsigned; the build does not include a code-signing certificate).
+See [desktop/README.md](desktop/README.md). GitHub Actions builds the Windows x64 installer, silently installs it on a Windows runner, launches the installed executable, and verifies its local frontend server. The artifact is unsigned; the workflow does not verify connection to a student's own deployed API.
 
 ## Automated checks
 
@@ -92,8 +92,8 @@ See [desktop/README.md](desktop/README.md). GitHub Actions has successfully buil
 ## Known release gaps
 
 - Legacy session imports still accept client-submitted timestamps, but are explicitly marked unverified and cannot grant pet XP. The Pomodoro UI now uses server-owned start/pause/resume/complete/skip endpoints; the server computes active elapsed time and only server-verified completed focus sessions contribute to Mochi progress.
-- Library controller upload/download/metadata authorization tests and SQL Server-specific integration/migration tests are still required.
-- Browser E2E currently mocks the API. A full-stack browser suite against Docker and SQL Server is still required.
+- Library coverage can still be expanded for collections, custom covers, and file replacement. Full-stack tests now cover upload/download, metadata, progress, annotations, and cross-account isolation.
+- Full-stack browser coverage currently focuses on Tasks, Pomodoro, Library, and pet rewards; Notes, pet care actions, and Settings need additional end-to-end scenarios.
 - Password reset email delivery and reminder notification delivery are not implemented.
 - Production requires a real domain, TLS, managed secrets, licensed SQL Server, monitoring, and off-host backups.
 

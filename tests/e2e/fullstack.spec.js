@@ -150,7 +150,7 @@ test("SQL Server Library upload, metadata, annotations and downloads are account
   const owner = await registerUser(request, "library");
   const other = await registerUser(request, "library-other");
   const headers = auth(owner.token);
-  const fileText = "MELIO private library integration file.";
+  const fileText = "%PDF-1.4\nMELIO private library integration file.";
   const uploaded = await request.post("/api/library/materials", {
     headers,
     multipart: {
@@ -159,8 +159,8 @@ test("SQL Server Library upload, metadata, annotations and downloads are account
       status: "ToRead",
       progressPercent: "0",
       file: {
-        name: "integration-notes.txt",
-        mimeType: "text/plain",
+        name: "integration-notes.pdf",
+        mimeType: "application/pdf",
         buffer: Buffer.from(fileText, "utf8")
       }
     }
@@ -205,14 +205,32 @@ test("SQL Server Library upload, metadata, annotations and downloads are account
   expect(favorite.status()).toBe(200);
   expect((await favorite.json()).isFavorite).toBe(true);
 
+  const progress = await request.patch(`/api/library/materials/${material.id}/reading-progress`, {
+    headers,
+    data: { currentPage: 3, totalPages: 10 }
+  });
+  expect(progress.status()).toBe(200);
+  expect((await progress.json()).progressPercent).toBe(30);
+
   const annotation = await request.post(`/api/library/materials/${material.id}/reader-annotations`, {
     headers,
     data: { kind: "Note", pageNumber: 1, text: "Review this section.", boundsJson: null }
   });
   expect(annotation.status()).toBe(201);
+  const annotationRecord = await annotation.json();
   const annotations = await request.get(`/api/library/materials/${material.id}/reader-annotations`, { headers });
   expect(annotations.status()).toBe(200);
   expect(await annotations.json()).toHaveLength(1);
+  const editedAnnotation = await request.put(
+    `/api/library/materials/${material.id}/reader-annotations/${annotationRecord.id}`,
+    { headers, data: { text: "Reviewed in integration tests." } }
+  );
+  expect(editedAnnotation.status()).toBe(200);
+  const removedAnnotation = await request.delete(
+    `/api/library/materials/${material.id}/reader-annotations/${annotationRecord.id}`,
+    { headers }
+  );
+  expect(removedAnnotation.status()).toBe(204);
 
   const hiddenAnnotations = await request.get(
     `/api/library/materials/${material.id}/reader-annotations`,
