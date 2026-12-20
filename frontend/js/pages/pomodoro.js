@@ -461,7 +461,6 @@ async function initializePomodoro(root, currentUser) {
       sessions.pop();
       return { saved: false, isNew: false };
     }
-    void syncPendingSessions();
     return { saved: true, isNew: true };
   }
 
@@ -481,10 +480,12 @@ async function initializePomodoro(root, currentUser) {
         sessionSyncStatus.hidden = false;
         sessionSyncStatus.textContent = `${result.pendingCount} session${result.pendingCount === 1 ? " is" : "s are"} saved on this device and will retry.`;
       }
+      return result;
     } catch (error) {
       console.error("MELIO could not sync Pomodoro sessions.", error);
       sessionSyncStatus.hidden = false;
       sessionSyncStatus.textContent = "Your sessions are saved on this device. Sync will retry later.";
+      return { error };
     } finally {
       sessionSyncInFlight = false;
     }
@@ -626,6 +627,7 @@ async function initializePomodoro(root, currentUser) {
     }
 
     if (completedMode === "focus" && completedSessionId && petState) {
+      await syncPendingSessions();
       let award;
       try {
         award = await awardFocusSessionXp(currentUser, completedSessionId);
