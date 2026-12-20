@@ -37,7 +37,7 @@ public sealed class StudySessionsControllerTests
         Assert.IsType<OkObjectResult>(duplicate.Result);
 
         var other = ControllerFor(new StudySessionsController(db), otherId);
-        Assert.IsType<NotFoundResult>(await other.GetById(request.Id, CancellationToken.None));
+        Assert.IsType<NotFoundResult>((await other.GetById(request.Id, CancellationToken.None)).Result);
         Assert.Single(await db.StudySessions.ToListAsync());
     }
 
