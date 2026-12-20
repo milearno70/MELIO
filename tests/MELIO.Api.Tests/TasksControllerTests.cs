@@ -50,7 +50,7 @@ public sealed class TasksControllerTests
         Assert.True(updated.IsCompleted);
 
         var other = ControllerFor(new TasksController(db), otherId);
-        Assert.IsType<NotFoundResult>(await other.GetById(task.Id, CancellationToken.None));
+        Assert.IsType<NotFoundResult>((await other.GetById(task.Id, CancellationToken.None)).Result);
         Assert.IsType<NotFoundResult>(await other.Delete(task.Id, CancellationToken.None));
         Assert.IsType<NoContentResult>(await owner.Delete(task.Id, CancellationToken.None));
         Assert.Empty(await db.Tasks.ToListAsync());
