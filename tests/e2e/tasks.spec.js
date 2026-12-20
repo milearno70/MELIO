@@ -84,7 +84,7 @@ test("planner creates, edits, completes and deletes a server-backed task", async
   await page.getByLabel("Task", { exact: true }).fill("Finish MELIO API");
   await page.getByLabel(/A little more detail/).fill("Add browser coverage");
   await page.locator('select[name="category"]').selectOption("Programming");
-  await page.getByLabel("Priority").selectOption("high");
+  await page.locator('select[name="priority"]').selectOption("high");
   await page.getByLabel("Due date").fill("2026-12-23");
   await page.getByRole("button", { name: "Save task" }).click();
 
