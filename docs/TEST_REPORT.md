@@ -32,7 +32,7 @@ The full-stack focus test intentionally waits 61 seconds so it tests actual serv
 
 ## Final CI evidence
 
-<badge color="success">All automated CI jobs passed</badge>
+**All automated CI jobs passed.**
 
 [**MELIO CI run #190 — success**](https://github.com/milearno70/MELIO/actions/runs/50664794058)
 
