@@ -107,3 +107,33 @@ test("planner creates, edits, completes and deletes a server-backed task", async
   await expect(page.getByText("No tasks match these filters")).toBeVisible();
   expect(tasks).toHaveLength(0);
 });
+
+test("browser preference cache is isolated by account id", async ({ page }) => {
+  await page.goto("/login.html");
+  const values = await page.evaluate(async () => {
+    const preferences = await import("/js/core/preferences.js");
+    const firstUser = { id: "account-one", name: "First learner" };
+    const secondUser = { id: "account-two", name: "Second learner" };
+
+    preferences.saveAppearancePreferences(
+      { theme: "rose", textSize: "large", reduceMotion: true },
+      firstUser
+    );
+    preferences.saveUserProfile(
+      { name: "First profile", email: "first@example.test" },
+      firstUser
+    );
+
+    return {
+      firstTheme: preferences.readAppearancePreferences(firstUser).theme,
+      secondTheme: preferences.readAppearancePreferences(secondUser).theme,
+      firstName: preferences.readUserProfile(firstUser).name,
+      secondName: preferences.readUserProfile(secondUser).name
+    };
+  });
+
+  expect(values.firstTheme).toBe("rose");
+  expect(values.secondTheme).toBe("paper");
+  expect(values.firstName).toBe("First profile");
+  expect(values.secondName).toBe("Mely");
+});
