@@ -6,7 +6,7 @@
   "main": "desktop/main.cjs",
   "scripts": {
     "desktop:start": "electron .",
-    "desktop:build:win": "electron-builder --win nsis --x64"
+    "desktop:build:win": "electron-builder --win nsis --x64 --publish never"
   },
   "devDependencies": {
     "electron": "^39.0.0",
@@ -28,7 +28,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
