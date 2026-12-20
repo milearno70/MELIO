@@ -107,7 +107,7 @@ async function initializePet(root, currentUser) {
 
       nameInput.setCustomValidity("");
       state = createNewPetState(name, avatar.getLook());
-      try { await savePetState(currentUser, state); } catch (error) {
+      try { state = await savePetState(currentUser, state); } catch (error) {
         console.error("MELIO could not save the new pet.", error);
         creationError.textContent = "We couldn’t save your pet. Please try again.";
         creationError.hidden = false;
@@ -132,7 +132,7 @@ async function initializePet(root, currentUser) {
     status.textContent = "Syncing your study buddy…";
     status.dataset.state = "saving";
     try {
-      await savePetState(currentUser, state);
+      state = await savePetState(currentUser, state);
       status.textContent = `${state.name}’s care is saved to your MELIO account.`;
       status.dataset.state = "saved";
     } catch (error) {
@@ -142,12 +142,6 @@ async function initializePet(root, currentUser) {
     }
   }
 
-  function gainXp(amount) {
-    const total = state.xp + amount;
-    state.level += Math.floor(total / 100);
-    state.xp = total % 100;
-    return state.level;
-  }
 
   function updateMeter(selector, value, label) {
     const meter = page.querySelector(selector);
@@ -243,12 +237,7 @@ async function initializePet(root, currentUser) {
       button.addEventListener("click", async () => {
         if (!ready || claimed) return;
         state.claimedRewards.push(reward.id);
-        state.treats = Math.min(99, state.treats + 1);
-        const previousLevel = state.level;
-        const newLevel = gainXp(15);
-        state.message = newLevel > previousLevel
-          ? `${state.name} levelled up! Your friendship is growing.`
-          : `${reward.title} is tucked into the sticker book!`;
+        state.message = `${reward.title} is tucked into the sticker book!`;
         await saveState();
         renderState();
         renderRewards();
@@ -289,11 +278,7 @@ async function initializePet(root, currentUser) {
       state.feedCount += 1;
       state.happiness = Math.min(100, state.happiness + 12);
       state.energy = Math.min(100, state.energy + 4);
-      const previousLevel = state.level;
-      gainXp(8);
-      state.message = state.level > previousLevel
-        ? `${state.name} grew a level after that lovely treat!`
-        : `${state.name} happily accepted a little treat. ♡`;
+      state.message = `${state.name} happily accepted a little treat. ♡`;
     } else if (action === "play") {
       if (state.energy < 10) {
         state.message = `${state.name} needs a little rest before playing.`;
@@ -302,19 +287,11 @@ async function initializePet(root, currentUser) {
       }
       state.happiness = Math.min(100, state.happiness + 15);
       state.energy = Math.max(0, state.energy - 12);
-      const previousLevel = state.level;
-      gainXp(12);
-      state.message = state.level > previousLevel
-        ? `A lovely playtime leveled ${state.name} up!`
-        : `${state.name} had so much fun playing with you! ✦`;
+      state.message = `${state.name} had so much fun playing with you! ✦`;
     } else if (action === "rest") {
       state.energy = Math.min(100, state.energy + 25);
       state.happiness = Math.min(100, state.happiness + 2);
-      const previousLevel = state.level;
-      gainXp(4);
-      state.message = state.level > previousLevel
-        ? `${state.name} woke up a little more grown-up!`
-        : `A quiet rest helped ${state.name} feel refreshed. ☾`;
+      state.message = `A quiet rest helped ${state.name} feel refreshed. ☾`;
     }
 
     await saveState();
