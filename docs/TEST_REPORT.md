@@ -3,56 +3,74 @@
 **Date:** 2026-12-20  
 **Branch:** feature/melio-complete-audit
 
-## Automated tests added
+## Automated .NET tests
 
-The .NET test project now contains 16 controller/service tests across:
-- **AuthControllerTests** — registration, password hashing, login, invalid credentials, and duplicate normalized email.
-- **TasksControllerTests** — create, update, deadline clearing, completion, delete, invalid priority, empty patch, and owner isolation.
-- **PetStateControllerTests** — server-derived XP/level/treats/session IDs and rejection of an unearned focus reward.
-- **PreferencesControllerTests** — per-account preference storage and default isolation for another user.
-- **StudySessionsControllerTests** — idempotent legacy imports, ownership isolation, focused-time validation, server-derived elapsed time with pause subtraction, rejection of forged legacy verification, and paused/foreign-account completion protection.
-- **LibraryFileStorageTests** — private per-user storage, valid read/delete, and rejection/removal of a file with a forged PDF signature.
-- Existing **NotesControllerTests** — persistence/user isolation and invalid payload rejection.
+The API test project contains **16 passing tests**:
 
-The .NET tests use EF Core InMemory. They do not replace SQL Server integration tests or Library controller upload/download tests.
+- **AuthControllerTests:** registration, password hashing, login, invalid credentials, and duplicate normalized email.
+- **TasksControllerTests:** create/update/delete, completion, deadline clearing, validation, and owner isolation.
+- **PetStateControllerTests:** server-derived XP/level/treats/session IDs and rejection of unearned rewards.
+- **PreferencesControllerTests:** per-account preference storage and default isolation.
+- **StudySessionsControllerTests:** legacy import idempotency, ownership, validation, server-derived elapsed time, pause subtraction, and timer state protection.
+- **LibraryFileStorageTests:** private per-user storage, valid read/delete, and forged PDF signature rejection.
+- **NotesControllerTests:** persistence, user isolation, and invalid payload rejection.
 
-## Browser tests
+The .NET unit tests use EF Core InMemory. SQL Server behavior is additionally exercised by the full-stack CI job below.
 
-- `tests/e2e/tasks.spec.js` uses real Chromium to verify planner create/edit/deadline clearing/complete/delete, account-scoped preference cache behavior, and Pomodoro start/completion UI with API mocks.
-- `tests/e2e/fullstack.spec.js` runs Chromium and authenticated API requests against the real Docker Compose frontend, API, and SQL Server. It covers task CRUD and account isolation, Pomodoro start/pause/resume/skip, Library upload/download/metadata/favorites/annotations and file ownership, rejection of forged legacy session XP, and server-derived XP after a real elapsed focus session.
+## Chromium browser tests
 
-The mocked suite provides fast UI feedback. The full-stack suite is the end-to-end evidence for real API/database integration; its verified focus test waits at least 60 seconds for the server timer.
+Two real Chromium suites run in CI:
 
-## CI evidence
+- **Mocked UI suite — `tests/e2e/tasks.spec.js`:** planner create/edit/deadline clearing/complete/delete, account-scoped preference cache, and Pomodoro start/completion UI.
+- **Full-stack suite — `tests/e2e/fullstack.spec.js`:** runs against the Docker Compose frontend, ASP.NET Core API, and SQL Server. It covers:
+  1. Authenticated Tasks CRUD and cross-account ownership.
+  2. Pomodoro server timer start/pause/resume/skip.
+  3. Library PDF upload/download, metadata, favorites, reading progress, annotations, and cross-account file/metadata isolation.
+  4. Pet reward anti-spoofing: a forged legacy historical session earns no XP; a server-timed focus session earns XP only after at least 60 seconds of server-recorded elapsed time.
 
-- **Docker/SQL Server/API smoke test:** passed in [CI run #133](https://github.com/milearno70/MELIO/actions/runs/50661377328). Compose validation, SQL Server/API smoke test, and cleanup completed successfully.
-- **.NET build and EF model snapshot:** passed in [CI run #150](https://github.com/milearno70/MELIO/actions/runs/50662116436). The same run's expanded test suite had 12 passing tests and one Library storage assertion failure: the missing per-user directory correctly raised `DirectoryNotFoundException`, while the test expected exactly `FileNotFoundException`. The assertion now accepts the common `IOException` base type; the rerun is required to confirm the fix.
-- **JavaScript syntax:** run #150 found a duplicate `sessionSyncPromise` declaration in the Pomodoro page. The duplicate was removed; the rerun is required to confirm the syntax fix.
-- **Playwright:** Chromium installation succeeded on Ubuntu 24.04. Earlier browser attempts exposed ambiguous category/priority selectors; they were made explicit. The latest attempt was superseded before the full browser suite completed; the rerun is required.
-- **Windows installer:** [Windows workflow run #12](https://github.com/milearno70/MELIO/actions/runs/50662230337) successfully built and uploaded the unsigned `MELIO-Windows-x64` installer artifact. A Windows installation/launch smoke test has not been performed.
+The full-stack focus test intentionally waits 61 seconds so it tests actual server time rather than a mocked clock.
 
-The latest source fixes are pushed to this branch and a fresh CI run is queued/in progress. Check the [MELIO GitHub Actions page](https://github.com/milearno70/MELIO/actions) for the current run; queued or in-progress jobs are not treated as passing.
+## Final CI evidence
 
-## CI evidence
+<badge color="success">All automated CI jobs passed</badge>
 
-**Latest final verification:** [MELIO CI run #190](https://github.com/milearno70/MELIO/actions/runs/50664794058) completed successfully. All four jobs passed: JavaScript syntax, .NET build/EF snapshot/16 tests, mocked Chromium workflows, and Docker Compose + SQL Server + full-stack Chromium. The full-stack job's four scenarios all passed: Tasks CRUD/ownership, Pomodoro lifecycle, Library upload/download/metadata/reading progress/annotations/ownership, and pet XP anti-spoofing with a real server-timed focus session.
+[**MELIO CI run #190 — success**](https://github.com/milearno70/MELIO/actions/runs/50664794058)
 
-## Manual/runtime checks not yet established
+| CI job | Result |
+|---|---|
+| JavaScript syntax | Passed |
+| .NET 10 restore/build, EF model snapshot, 16 tests | Passed |
+| Mocked Chromium browser workflows | Passed |
+| Docker Compose, SQL Server/API smoke test, full-stack Chromium (4 scenarios) | Passed |
+
+The Docker job applied migrations to a clean SQL Server database, verified API health, ran the full-stack suite, and shut down the test stack successfully.
+
+[**Windows desktop workflow run #19 — success**](https://github.com/milearno70/MELIO/actions/runs/50663777052)
+
+The Windows workflow built the unsigned x64 NSIS installer, silently installed it on a Windows runner, launched the installed executable, and verified that its local frontend server returned HTTP 200. This is a real Windows CI runtime smoke test, not a test on the user's own PC.
+
+## Checks still outstanding
 
 | Check | Status |
 |---|---|
-| Local .NET build/tests | Not run in this execution environment |
-| SQL Server migrations on a clean database | CI Compose smoke test passed; separate manual migration review still required |
-| SQL Server migration on an existing user database/backup | Not run |
-| Full-stack browser flows against live API + SQL Server | Not run; Playwright currently mocks API |
-| Library controller upload/download against live API | Not run |
-| Windows installer installation/runtime smoke test | Passed in [Windows workflow run #19](https://github.com/milearno70/MELIO/actions/runs/50663777052): installer silently installed, app launched, and local frontend returned HTTP 200 on a Windows runner. The user's own Windows PC/API connection is not yet checked |
+| SQL Server migrations on a clean database | Passed in Docker Compose CI |
+| Full-stack Chromium against live API + SQL Server | Passed — 4 scenarios |
+| Library upload/download and reader API ownership | Passed in full-stack CI |
+| Windows installer install/launch | Passed on Windows CI runner |
+| Upgrade an existing production database from a backup | Not tested |
+| Install and connect the desktop app on the user's own Windows PC | Not tested; API/domain/CORS details depend on the target environment |
 | Backup/restore drill | Not run |
+| Library collections, custom covers, file replacement, and remaining reader edge cases | Additional tests remain |
+| Notes, pet-care actions, and Settings full-stack browser workflows | Additional scenarios remain |
+| Password-reset email and reminder delivery | Not implemented; provider credentials and token/notification lifecycle are required |
+| Production domain, TLS, licensed SQL Server, monitoring, managed secrets, and off-host backups | Deployment work remains |
 
-## Server timer security
+## Server timer security note
 
-The Pomodoro UI now uses authenticated server-owned start, pause, resume, complete, and skip endpoints. The API timestamps session starts and completions, tracks paused duration, and calculates focused seconds itself. Legacy client-submitted historical session records are marked unverified and are excluded from pet XP. Unit tests cover server-derived elapsed time, pause subtraction, legacy unverified sessions, and owner isolation. A full-stack browser-to-SQL Server test of these timer endpoints remains part of the Docker smoke/integration work.
+The Pomodoro UI uses authenticated server-owned start, pause, resume, complete, and skip endpoints. The API records start/end timestamps and paused duration, then calculates focused seconds itself. Legacy client-submitted historical sessions remain supported for compatibility but are marked unverified and excluded from pet XP.
+
+This prevents a browser from backdating a completed focus session or directly submitting XP. It verifies elapsed time, not human attention: someone can start a timer and leave it running.
 
 ## Conclusion
 
-The latest CI run passes all automated checks, including SQL Server-backed full-stack Chromium flows. Remaining acceptance work is manual target-PC verification, upgrade/backup-restore checks, additional Library edge-case coverage, and production/external-service setup. The server timer verifies elapsed time, not human attention.
+The latest branch passes the automated .NET, JavaScript, mocked-browser, SQL Server, full-stack Chromium, and Windows installer smoke checks. It is materially complete for the tested workflows, but it is **not production-ready** until the remaining environment-specific, backup/restore, external-service, and release tasks above are completed.
