@@ -317,6 +317,17 @@ namespace MELIO.Api.Data.Migrations
                     b.Property<bool>("Skipped")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("ServerVerified")
+                        .HasDefaultValue(false)
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("PausedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("PausedSeconds")
+                        .HasDefaultValue(0)
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset>("StartedAt")
                         .HasColumnType("datetimeoffset");
 
