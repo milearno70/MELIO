@@ -217,7 +217,7 @@ test("Pomodoro uses server timestamps and verified completion in Chromium", asyn
   await page.clock.fastForward(61_000);
   await expect.poll(() => requests.some((item) => item.path.endsWith("/complete"))).toBe(true);
   await expect(page.locator("[data-timer-status]")).toContainText("Focus session complete");
-  const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "[]"), `study-sessions:${userId}`);
+  const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "[]"), `melio:study-sessions:${encodeURIComponent(userId)}`);
   expect(saved).toHaveLength(1);
   expect(saved[0].syncState).toBe("synced");
   expect(saved[0].focusedSeconds).toBe(61);
