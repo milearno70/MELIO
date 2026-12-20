@@ -203,6 +203,7 @@ public sealed class PetStateController(AppDbContext db) : ControllerBase
             session.Type == StudySessionType.Focus &&
             session.Completed &&
             !session.Skipped &&
+            session.ServerVerified &&
             session.FocusedSeconds >= 60);
 
         var count = await query.CountAsync(ct);
