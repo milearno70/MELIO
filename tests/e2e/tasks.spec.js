@@ -11,18 +11,27 @@ test("planner creates, edits, completes and deletes a server-backed task", async
   await page.route("https://localhost:7259/api/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
+    const corsHeaders = {
+      "access-control-allow-origin": "http://127.0.0.1:4173",
+      "access-control-allow-headers": "authorization,content-type,accept",
+      "access-control-allow-methods": "GET,POST,PATCH,DELETE,OPTIONS"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: corsHeaders });
+      return;
+    }
 
     if (url.pathname === "/api/auth/me") {
       await route.fulfill({
         status: 200,
-        contentType: "application/json",
+        contentType: "application/json", headers: corsHeaders,
         body: JSON.stringify({ id: userId, name: "Browser Tester", email: "browser@example.test" })
       });
       return;
     }
 
     if (url.pathname === "/api/tasks" && request.method() === "GET") {
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(tasks) });
+      await route.fulfill({ status: 200, contentType: "application/json", headers: corsHeaders, body: JSON.stringify(tasks) });
       return;
     }
 
@@ -36,14 +45,14 @@ test("planner creates, edits, completes and deletes a server-backed task", async
         createdAt: new Date().toISOString()
       };
       tasks.unshift(created);
-      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify(created) });
+      await route.fulfill({ status: 201, contentType: "application/json", headers: corsHeaders, body: JSON.stringify(created) });
       return;
     }
 
     const taskId = url.pathname.split("/").pop();
     const index = tasks.findIndex((task) => task.id === taskId);
     if (index < 0) {
-      await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ message: "Task not found." }) });
+      await route.fulfill({ status: 404, contentType: "application/json", headers: corsHeaders, body: JSON.stringify({ message: "Task not found." }) });
       return;
     }
 
@@ -54,17 +63,17 @@ test("planner creates, edits, completes and deletes a server-backed task", async
         ...patch,
         dueDate: patch.dueDate === "" ? null : patch.dueDate ?? tasks[index].dueDate
       };
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(tasks[index]) });
+      await route.fulfill({ status: 200, contentType: "application/json", headers: corsHeaders, body: JSON.stringify(tasks[index]) });
       return;
     }
 
     if (request.method() === "DELETE") {
       tasks.splice(index, 1);
-      await route.fulfill({ status: 204, body: "" });
+      await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
       return;
     }
 
-    await route.fulfill({ status: 405, body: "" });
+    await route.fulfill({ status: 405, headers: corsHeaders, body: "" });
   });
 
   page.on("dialog", (dialog) => dialog.accept());
