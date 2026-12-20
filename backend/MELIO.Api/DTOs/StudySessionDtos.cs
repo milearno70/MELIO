@@ -82,3 +82,19 @@ public sealed record UpdateDailyStudyGoalRequest
 
 /// <summary>The authenticated user's daily study goal.</summary>
 public sealed record DailyStudyGoalResponse(int DailyGoalMinutes);
+
+/// <summary>Request to create a server-timed session.</summary>
+public sealed record StartStudySessionRequest
+{
+    [Required]
+    public required Guid Id { get; init; }
+
+    [Required]
+    public required StudySessionType Type { get; init; }
+
+    [Required]
+    [StringLength(80, MinimumLength = 1)]
+    public required string Subject { get; init; }
+
+    public Guid? TaskId { get; init; }
+}
