@@ -123,7 +123,7 @@ async function initializeSettings(root, currentUser) {
         await syncPreferences();
         feedback.textContent = "Warm paper is back and synced to your account.";
         feedback.dataset.state = "saved";
-        applyAppPreferences(root);
+        applyAppPreferences(root, currentUser);
       } catch (error) {
         console.error("MELIO could not sync reset preferences.", error);
         feedback.textContent = "The reset could not be synced.";
