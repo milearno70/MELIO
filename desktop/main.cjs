@@ -6,7 +6,7 @@ const path = require("node:path");
 const FRONTEND_ROOT = path.resolve(app.getAppPath(), "frontend");
 const PORT = Number.parseInt(process.env.MELIO_DESKTOP_PORT || "5500", 10);
 const API_BASE_URL = process.env.MELIO_API_BASE_URL || "https://localhost:7259";
-const LOCAL_ORIGIN = `http://localhost:${PORT}`;
+const LOCAL_ORIGIN = `http://127.0.0.1:${PORT}`;
 
 const CONTENT_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -86,6 +86,14 @@ function startStaticServer() {
   });
 }
 
+function isLocalAppUrl(value) {
+  try {
+    return new URL(value).origin === LOCAL_ORIGIN;
+  } catch {
+    return false;
+  }
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1440,
@@ -107,7 +115,7 @@ function createWindow() {
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (!url.startsWith(LOCAL_ORIGIN)) {
+    if (!isLocalAppUrl(url)) {
       void shell.openExternal(url);
     }
     return { action: "deny" };
