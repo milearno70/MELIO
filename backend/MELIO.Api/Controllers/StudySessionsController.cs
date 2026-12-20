@@ -190,7 +190,9 @@ public sealed class StudySessionsController(AppDbContext dbContext) : Controller
             TaskTitle = task?.Title, TaskCategory = task?.Category,
             Type = request.Type, Subject = request.Subject.Trim(),
             StartedAt = now, EndedAt = now, FocusedSeconds = 0,
-            Completed = false, Skipped = false, ServerVerified = true
+            Completed = false, Skipped = false, ServerVerified = true,
+            FocusNotes = NormalizeNote(request.FocusNotes),
+            DistractionNotes = NormalizeNote(request.DistractionNotes)
         };
         dbContext.StudySessions.Add(session);
         await dbContext.SaveChangesAsync(cancellationToken);
