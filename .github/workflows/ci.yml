@@ -93,3 +93,21 @@ jobs:
       - name: Stop Compose stack
         if: always()
         run: docker compose down --volumes --remove-orphans
+
+  browser:
+    name: Chromium browser workflows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install browser test dependencies
+        working-directory: tests/e2e
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium
+        working-directory: tests/e2e
+        run: npx playwright install --with-deps chromium
+      - name: Run real browser workflow
+        working-directory: tests/e2e
+        run: npm test
