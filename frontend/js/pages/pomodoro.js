@@ -149,6 +149,7 @@ function normalizeActiveSession(value, mode) {
     taskCategory: typeof value.taskCategory === "string" ? value.taskCategory : null,
     focusNotes: typeof value.focusNotes === "string" ? value.focusNotes : "",
     distractionNotes: typeof value.distractionNotes === "string" ? value.distractionNotes : "",
+    serverVerified: value.serverVerified === true,
     segmentStartedAt: Number.isFinite(Number(value.segmentStartedAt))
       ? Number(value.segmentStartedAt)
       : null
@@ -656,13 +657,13 @@ async function initializePomodoro(root, currentUser) {
       console.error("MELIO could not complete the server timer.", error);
       completionRetryAt = Date.now() + 5000;
       status.textContent = "Your timer ended, but the server could not verify completion. It will retry.";
+      intervalId = window.setInterval(tick, 250);
       render();
       return;
     }
     const endedAt = savedSession.endedAt;
-    const elapsedSeconds = Math.max(0, Math.floor(
-      (new Date(endedAt).getTime() - new Date(savedSession.startedAt).getTime()) / 1000
-    ));
+    const activeSegment = updateActiveSession(Date.now());
+    const elapsedSeconds = (timer.activeSession?.elapsedSeconds || 0) + activeSegment.elapsed;
     const localSession = {
       id: savedSession.id,
       mode: completedMode,
