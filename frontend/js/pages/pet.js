@@ -35,6 +35,7 @@ function normalizeFocusSessions(value) {
     ? value.filter((session) => session &&
       !session.sample &&
       (session.mode === "focus" || session.type === "Focus") &&
+      session.syncState !== "pending" &&
       session.completed === true &&
       session.skipped !== true)
     : [];
