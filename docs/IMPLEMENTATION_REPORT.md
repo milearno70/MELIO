@@ -17,7 +17,7 @@
 - Validates care-state transitions and reward claims; ignores client-submitted XP, level, treats, and awarded-session IDs.
 - Frontend no longer increments XP for pet care actions or reward claims and consumes the server's canonical pet response.
 - Pomodoro syncs a completed session before refreshing server pet progress.
-- Remaining limitation: the session creation API still accepts client-supplied timestamps and durations. A server-owned timer lifecycle is required for full anti-cheat guarantees.
+- Added authenticated server-owned start/pause/resume/complete/skip endpoints. Start/end timestamps and focused seconds are derived by the API; paused time is excluded. Legacy client-submitted historical sessions remain available for compatibility but are marked unverified and cannot grant Mochi XP.
 
 ### Account preferences
 - Namespaced profile, appearance, and notification browser cache keys by authenticated user ID.
