@@ -65,6 +65,6 @@ Repository tree, frontend pages/modules, authentication flow, task API/model/DTO
 - Pet XP/reward arithmetic is server-side, but study-session creation is still client-submitted as described above.
 - Production secrets and a real SQL Server environment were not available for direct manual verification.
 
-## Acceptance status
+## Verification status
 
-MELIO has materially improved, but it must not be labelled production-ready until the remaining security, SQL Server integration, full-stack browser, Windows runtime, and external-service tasks in [REMAINING_TASKS.md](REMAINING_TASKS.md) are completed.
+Final CI run [#190](https://github.com/milearno70/MELIO/actions/runs/50664794058) passed all four jobs, including 16 .NET tests, mocked Chromium workflows, and four full-stack Chromium scenarios against SQL Server. Windows run [#19](https://github.com/milearno70/MELIO/actions/runs/50663777052) installed and launched the unsigned desktop installer and verified the local frontend server. MELIO is not yet production-ready: target-user-PC connectivity, backup/restore, further Library edge cases, external email/reminder providers, code signing, and production infrastructure remain in [REMAINING_TASKS.md](REMAINING_TASKS.md).

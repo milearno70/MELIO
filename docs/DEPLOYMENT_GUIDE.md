@@ -12,7 +12,7 @@ Docker Compose runs:
 
 ### Windows desktop wrapper
 
-An Electron shell packages the existing frontend and serves it from a loopback HTTP origin. It does not bundle the API, SQL Server, or secrets. See [desktop/README.md](../desktop/README.md). GitHub Actions builds an unsigned x64 NSIS installer and uploads it as the `MELIO-Windows-x64` artifact.
+An Electron shell packages the existing frontend and serves it from a loopback HTTP origin. It does not bundle the API, SQL Server, or secrets. See [desktop/README.md](../desktop/README.md). GitHub Actions builds an unsigned x64 NSIS installer, silently installs and launches it on a Windows runner, verifies the local frontend server, and uploads it as the `MELIO-Windows-x64` artifact. This CI smoke test does not verify the user's own API deployment.
 
 ## Requirements
 

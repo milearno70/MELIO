@@ -35,7 +35,7 @@ The latest source fixes are pushed to this branch and a fresh CI run is queued/i
 
 ## CI evidence
 
-The previous full CI run #155 passed all four jobs before the server-timer lifecycle changes. A new CI run is required to confirm the latest backend migration, server timer, and full-stack suite.
+**Latest final verification:** [MELIO CI run #190](https://github.com/milearno70/MELIO/actions/runs/50664794058) completed successfully. All four jobs passed: JavaScript syntax, .NET build/EF snapshot/16 tests, mocked Chromium workflows, and Docker Compose + SQL Server + full-stack Chromium. The full-stack job's four scenarios all passed: Tasks CRUD/ownership, Pomodoro lifecycle, Library upload/download/metadata/reading progress/annotations/ownership, and pet XP anti-spoofing with a real server-timed focus session.
 
 ## Manual/runtime checks not yet established
 
@@ -46,7 +46,7 @@ The previous full CI run #155 passed all four jobs before the server-timer lifec
 | SQL Server migration on an existing user database/backup | Not run |
 | Full-stack browser flows against live API + SQL Server | Not run; Playwright currently mocks API |
 | Library controller upload/download against live API | Not run |
-| Windows installer installation/runtime smoke test | CI packaging passed; install and launch on a Windows desktop not performed |
+| Windows installer installation/runtime smoke test | Passed in [Windows workflow run #19](https://github.com/milearno70/MELIO/actions/runs/50663777052): installer silently installed, app launched, and local frontend returned HTTP 200 on a Windows runner. The user's own Windows PC/API connection is not yet checked |
 | Backup/restore drill | Not run |
 
 ## Server timer security
@@ -55,4 +55,4 @@ The Pomodoro UI now uses authenticated server-owned start, pause, resume, comple
 
 ## Conclusion
 
-The branch contains substantial implementation and expanded automated coverage, but acceptance is not complete until the current CI rerun passes and the outstanding SQL Server, full-stack browser, Library controller, Windows runtime, and timer-integrity checks are completed.
+The latest CI run passes all automated checks, including SQL Server-backed full-stack Chromium flows. Remaining acceptance work is manual target-PC verification, upgrade/backup-restore checks, additional Library edge-case coverage, and production/external-service setup. The server timer verifies elapsed time, not human attention.

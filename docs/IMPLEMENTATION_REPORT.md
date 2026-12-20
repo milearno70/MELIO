@@ -31,14 +31,13 @@
 - Added Preferences tests for per-account isolation.
 - Added Study Sessions tests for idempotency, ownership, and focused-time validation.
 - Added Library file-storage tests for per-user private storage, valid reads/deletion, and invalid PDF signature rejection.
-- Added Playwright Chromium coverage for mocked planner/Pomodoro UI and a full-stack suite against real Docker Compose, SQL Server, and ASP.NET Core for task CRUD/ownership, Pomodoro lifecycle, Library upload/download/metadata/annotations, and pet reward anti-spoofing.
+- Added Playwright Chromium coverage for mocked planner/Pomodoro UI and a full-stack suite against real Docker Compose, SQL Server, and ASP.NET Core for task CRUD/ownership, Pomodoro lifecycle, Library PDF upload/download/metadata/reading progress/annotations, and pet reward anti-spoofing. Final CI run #190 passed all four full-stack scenarios.
 - Added CI browser workflow and pinned its runner to Ubuntu 24.04 because the Playwright release in use does not support the then-default Ubuntu 26.04 image.
 
 ### Windows desktop wrapper
 - Added Electron main/preload files with context isolation, sandboxing, disabled Node integration, exact loopback-origin navigation, and HTTPS API URL validation.
 - Added x64 NSIS packaging configuration and a Windows GitHub Actions artifact workflow.
-- Windows CI successfully built and uploaded an unsigned installer artifact.
-- The desktop app is a packaged shell around the web frontend; backend/API and SQL Server are external services.
+- Windows CI successfully built, silently installed, and launched the unsigned installer; the local frontend server returned HTTP 200. The desktop app is a packaged shell around the web frontend; backend/API and SQL Server are external services.
 
 ### Documentation
 - Updated README, audit, implementation, deployment, test, and remaining-task documentation.
