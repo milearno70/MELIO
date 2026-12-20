@@ -1,0 +1,100 @@
+import { test, expect } from "@playwright/test";
+
+test("planner creates, edits, completes and deletes a server-backed task", async ({ page }) => {
+  const userId = "8e6dce6d-1d73-4c37-a8e4-8a61f6a4b5c1";
+  const tasks = [];
+  await page.addInitScript(() => {
+    localStorage.setItem("melio:auth-token", "browser-test-token");
+    window.MELIO_API_BASE_URL = "https://localhost:7259";
+  });
+
+  await page.route("https://localhost:7259/api/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+
+    if (url.pathname === "/api/auth/me") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ id: userId, name: "Browser Tester", email: "browser@example.test" })
+      });
+      return;
+    }
+
+    if (url.pathname === "/api/tasks" && request.method() === "GET") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(tasks) });
+      return;
+    }
+
+    if (url.pathname === "/api/tasks" && request.method() === "POST") {
+      const payload = request.postDataJSON();
+      const created = {
+        id: "3d7fbc24-7b0a-4ef6-ae2a-2a52a17bb7aa",
+        ...payload,
+        dueDate: payload.dueDate || null,
+        isCompleted: false,
+        createdAt: new Date().toISOString()
+      };
+      tasks.unshift(created);
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify(created) });
+      return;
+    }
+
+    const taskId = url.pathname.split("/").pop();
+    const index = tasks.findIndex((task) => task.id === taskId);
+    if (index < 0) {
+      await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ message: "Task not found." }) });
+      return;
+    }
+
+    if (request.method() === "PATCH") {
+      const patch = request.postDataJSON();
+      tasks[index] = {
+        ...tasks[index],
+        ...patch,
+        dueDate: patch.dueDate === "" ? null : patch.dueDate ?? tasks[index].dueDate
+      };
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(tasks[index]) });
+      return;
+    }
+
+    if (request.method() === "DELETE") {
+      tasks.splice(index, 1);
+      await route.fulfill({ status: 204, body: "" });
+      return;
+    }
+
+    await route.fulfill({ status: 405, body: "" });
+  });
+
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.goto("/tasks.html");
+  await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: /New task/ }).click();
+  await page.getByLabel("Task", { exact: true }).fill("Finish MELIO API");
+  await page.getByLabel(/A little more detail/).fill("Add browser coverage");
+  await page.getByLabel("Subject").selectOption("Programming");
+  await page.getByLabel("Priority").selectOption("high");
+  await page.getByLabel("Due date").fill("2026-12-23");
+  await page.getByRole("button", { name: "Save task" }).click();
+
+  await expect(page.getByRole("heading", { name: "Finish MELIO API" })).toBeVisible();
+  await expect(page.getByText("High priority")).toBeVisible();
+  expect(tasks).toHaveLength(1);
+
+  await page.getByRole("button", { name: "Edit Finish MELIO API" }).click();
+  await page.getByLabel("Task", { exact: true }).fill("Finish MELIO browser tests");
+  await page.getByLabel("Due date").fill("");
+  await page.getByRole("button", { name: "Save task" }).click();
+  await expect(page.getByRole("heading", { name: "Finish MELIO browser tests" })).toBeVisible();
+  expect(tasks[0].dueDate).toBeNull();
+
+  await page.getByRole("checkbox", { name: "Mark Finish MELIO browser tests complete" }).check();
+  await expect(page.locator(".task-item[data-completed='true']")).toHaveCount(1);
+  expect(tasks[0].isCompleted).toBe(true);
+
+  await page.getByRole("button", { name: "Delete Finish MELIO browser tests" }).click();
+  await expect(page.getByText("No tasks match these filters")).toBeVisible();
+  expect(tasks).toHaveLength(0);
+});
