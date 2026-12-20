@@ -26,7 +26,7 @@ public sealed class PetStateControllerTests
                 Id = Guid.NewGuid(), UserId = userId, Type = StudySessionType.Focus,
                 Subject = "Programming", StartedAt = now.AddMinutes(-40 + index * 2),
                 EndedAt = now.AddMinutes(-15 + index * 2), FocusedSeconds = 1500,
-                Completed = true, Skipped = false
+                Completed = true, Skipped = false, ServerVerified = true
             });
         }
         await db.SaveChangesAsync();
