@@ -250,7 +250,6 @@ async function initializePomodoro(root, currentUser) {
   let timer = normalizeTimer(readStoredData(keys.timer, null), settings);
   let intervalId = null;
   let sessionSyncPromise = null;
-  let sessionSyncPromise = null;
   let completionRetryAt = 0;
   let audioContext = null;
   let buddyHappyUntil = 0;
