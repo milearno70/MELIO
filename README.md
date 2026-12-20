@@ -80,18 +80,18 @@ The desktop host serves the app from `http://127.0.0.1:5500`; configure that exa
 npm run desktop:build:win
 ```
 
-See [desktop/README.md](desktop/README.md). GitHub Actions also builds the Windows installer and publishes it as a downloadable workflow artifact.
+See [desktop/README.md](desktop/README.md). GitHub Actions has successfully built and uploaded a Windows x64 installer artifact (unsigned; the build does not include a code-signing certificate).
 
 ## Automated checks
 
-- .NET API controller tests use EF Core InMemory; they are not SQL Server integration tests.
+- API tests cover authentication, Tasks, Pet State, Preferences, Study Sessions, Library file-storage validation/ownership, and Notes. Most controller tests use EF Core InMemory, not SQL Server.
 - Playwright launches Chromium and checks the planner's create/edit/complete/delete workflow. Its API is mocked, so this verifies the browser UI but not the full backend/database stack.
 - GitHub Actions checks JavaScript syntax, .NET build, EF model snapshot drift, API tests, Docker/SQL Server smoke test, browser workflow, and Windows installer packaging.
 
 ## Known release gaps
 
 - The session-recording API still accepts client-submitted session timestamps and duration. Pet XP and rewards are calculated on the server from persisted sessions, but a fully tamper-resistant timer requires a server-owned start/pause/complete lifecycle.
-- Authentication and Library file operations need broader automated coverage; SQL Server-specific integration and migration/backup-restore tests are still required.
+- Library controller upload/download/metadata authorization tests and SQL Server-specific integration/migration tests are still required.
 - Browser E2E currently mocks the API. A full-stack browser suite against Docker and SQL Server is still required.
 - Password reset email delivery and reminder notification delivery are not implemented.
 - Production requires a real domain, TLS, managed secrets, licensed SQL Server, monitoring, and off-host backups.

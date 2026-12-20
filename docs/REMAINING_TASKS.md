@@ -5,10 +5,10 @@
 ## Required engineering work
 
 1. **Make study-session rewards tamper-resistant.** Pet XP/level/reward arithmetic is server-side, but the current study-session creation endpoint accepts client-submitted timestamps and focused duration. Add server-owned start/pause/resume/complete records or signed completion proofs before treating focus rewards as anti-cheat.
-2. **Expand backend coverage.** Add AuthController tests, Library upload/download and file-validation tests, and more ownership/authorization tests. Current tests use EF Core InMemory rather than SQL Server.
-3. **Add full-stack browser E2E.** The new Playwright test uses a real Chromium browser but mocks API responses. Add a second suite that starts Docker Compose/SQL Server and exercises registration/login, tasks, Pomodoro, notes, Library files, pet progression, and Settings against the real API.
-4. **Verify Windows desktop delivery.** The Electron wrapper and x64 NSIS workflow exist. Confirm the Windows build artifact is produced, install it on Windows 10/11, smoke-test navigation/API connectivity, and consider code signing for distribution.
-5. **Verify database migrations.** Run the new task migration on a clean SQL Server database and a copy of an existing database. Test migration bundle, SQL script, backup, and restore.
+2. **Expand Library controller coverage.** Tests now cover private file storage, file signatures, per-user paths, and deletion. Add controller/service tests for upload/download authorization, metadata, collections, reader annotations, and cross-user isolation.
+3. **Add SQL Server integration tests.** Current API tests use EF Core InMemory. Run migrations and ownership/CRUD scenarios against SQL Server.
+4. **Add full-stack browser E2E.** The new Playwright test uses a real Chromium browser but mocks API responses. Add a second suite that starts Docker Compose/SQL Server and exercises registration/login, tasks, Pomodoro, notes, Library files, pet progression, and Settings against the real API.
+5. **Verify Windows desktop delivery.** The Electron wrapper and x64 NSIS workflow exist, and CI has produced an unsigned installer artifact. Install it on Windows 10/11, smoke-test navigation/API connectivity, and consider code signing for distribution.
 6. **Implement password reset** only after a real email provider and secure token lifecycle are configured.
 7. **Implement reminder delivery** only after email/push provider and opt-in handling are configured.
 8. **Production readiness.** Configure production domain, HTTPS, licensed SQL Server, managed secrets, monitoring, rate-limit/proxy behavior, file retention, and off-host backups.

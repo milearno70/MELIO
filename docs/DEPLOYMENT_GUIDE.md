@@ -12,7 +12,7 @@ Docker Compose runs:
 
 ### Windows desktop wrapper
 
-An Electron shell packages the existing frontend and serves it from a loopback HTTP origin. It does not bundle the API, SQL Server, or secrets. See [desktop/README.md](../desktop/README.md).
+An Electron shell packages the existing frontend and serves it from a loopback HTTP origin. It does not bundle the API, SQL Server, or secrets. See [desktop/README.md](../desktop/README.md). GitHub Actions builds an unsigned x64 NSIS installer and uploads it as the `MELIO-Windows-x64` artifact.
 
 ## Requirements
 
@@ -39,7 +39,7 @@ An Electron shell packages the existing frontend and serves it from a loopback H
 
 ## Local Windows desktop
 
-1. Start the ASP.NET Core API over HTTPS and make sure it can connect to SQL Server.
+1. Start the ASP.NET Core API over HTTPS and make sure it can connect to SQL Server. Trust the local ASP.NET Core development certificate on the Windows machine.
 2. Add the desktop origin to API CORS:
    ```powershell
    dotnet user-secrets set "Cors:AllowedOrigins:0" "http://127.0.0.1:5500"

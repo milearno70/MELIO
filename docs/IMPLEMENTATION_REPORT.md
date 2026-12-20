@@ -25,13 +25,19 @@
 - Updated profile display immediately after a successful save.
 
 ### Automated tests and browser workflow
-- Added controller tests for Tasks, Pet State, Preferences, and Study Sessions.
+- Added Auth tests for registration, password hashing, login, invalid credentials, and duplicate normalized email.
+- Added Tasks tests for create/update/delete, deadline clearing, validation, and owner isolation.
+- Added Pet State tests for server-derived XP/level/treats/session IDs and rejection of an unearned focus reward.
+- Added Preferences tests for per-account isolation.
+- Added Study Sessions tests for idempotency, ownership, and focused-time validation.
+- Added Library file-storage tests for per-user private storage, valid reads/deletion, and invalid PDF signature rejection.
 - Added Playwright Chromium coverage for planner create/edit/complete/delete. The browser is real; API responses are mocked.
 - Added CI browser workflow and pinned its runner to Ubuntu 24.04 because the Playwright release in use does not support the then-default Ubuntu 26.04 image.
 
 ### Windows desktop wrapper
 - Added Electron main/preload files with context isolation, sandboxing, disabled Node integration, exact loopback-origin navigation, and HTTPS API URL validation.
 - Added x64 NSIS packaging configuration and a Windows GitHub Actions artifact workflow.
+- Windows CI successfully built and uploaded an unsigned installer artifact.
 - The desktop app is a packaged shell around the web frontend; backend/API and SQL Server are external services.
 
 ### Documentation
@@ -50,9 +56,9 @@ These commits were made on `main` before the audit branch was created; they are 
 ## Not yet complete
 
 - A server-owned Pomodoro session lifecycle to make focus rewards tamper-resistant.
-- Broader Auth and Library tests, plus SQL Server integration tests.
+- Library controller upload/download/metadata ownership tests and SQL Server integration tests.
 - Full-stack browser E2E against a real API and SQL Server; current Playwright API is mocked.
-- Windows installer CI completion and real Windows launch smoke test.
+- Real Windows installation/runtime smoke test and code signing.
 - Password reset email/token workflow and actual reminder delivery.
 - Production domain, TLS, secrets, licensed database, monitoring, backup/restore, and deployment verification.
 

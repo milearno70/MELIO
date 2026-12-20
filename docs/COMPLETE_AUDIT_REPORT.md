@@ -43,15 +43,15 @@ Settings copy now says preferences sync to the MELIO account and explicitly dist
 
 No backend reset-token/email delivery endpoint was found. The UI no longer implies that a reset email was sent. A real email provider and secure token lifecycle are still required.
 
-### Medium — Automated tests were narrow
+### Medium — Automated test coverage was narrow
 **Status: Expanded; more coverage remains.**
 
-Added API controller tests for task CRUD/ownership, pet reward calculations, preference isolation, and study-session idempotency/ownership/validation. Existing Notes tests remain. Added a Chromium Playwright workflow for planner create/edit/complete/delete; it uses a mocked API, so it verifies the real browser UI but not the full backend/database integration.
+Added API tests for authentication/password hashing, task CRUD and ownership, pet reward calculations, preference isolation, and study-session idempotency/ownership/validation. Added Library file-storage tests for private per-user storage, file signature validation, and deletion. Existing Notes tests remain. Added a Chromium Playwright workflow for planner create/edit/complete/delete; it uses a mocked API, so it verifies the real browser UI but not the full backend/database integration. Library controller upload/download ownership and SQL Server integration tests remain.
 
 ### Medium — No desktop package existed
-**Status: Electron wrapper and Windows installer workflow added; runtime verification pending.**
+**Status: Electron wrapper and Windows installer workflow added; package build succeeded.**
 
-The new desktop host uses context isolation, sandboxing, disabled Node integration, a loopback static server, and HTTPS API configuration. The Windows CI workflow builds an x64 NSIS installer. It is a wrapper around the existing web app, not a separate native Windows UI. The installer must still complete CI and be smoke-tested on Windows.
+The new desktop host uses context isolation, sandboxing, disabled Node integration, a loopback static server, and HTTPS API configuration. The Windows CI workflow has successfully built and uploaded an x64 NSIS installer artifact. It is unsigned and is a wrapper around the web app, not a separate native Windows UI. A real Windows installation and runtime smoke test remain.
 
 ## Areas inspected
 
@@ -67,4 +67,4 @@ Repository tree, frontend pages/modules, authentication flow, task API/model/DTO
 
 ## Acceptance status
 
-MELIO has materially improved, but it must not be labelled production-ready until the remaining security, SQL Server integration, full-stack browser, desktop runtime, and external-service tasks in [REMAINING_TASKS.md](REMAINING_TASKS.md) are completed.
+MELIO has materially improved, but it must not be labelled production-ready until the remaining security, SQL Server integration, full-stack browser, Windows runtime, and external-service tasks in [REMAINING_TASKS.md](REMAINING_TASKS.md) are completed.
