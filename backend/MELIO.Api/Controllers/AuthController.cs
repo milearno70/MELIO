@@ -6,6 +6,7 @@ using MELIO.Api.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,6 +19,7 @@ public sealed class AuthController(
     IPasswordHasher<User> passwordHasher,
     IJwtTokenService tokenService) : ControllerBase
 {
+    [EnableRateLimiting("auth")]
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponseDto>> Register(
         RegisterRequestDto request,
@@ -51,6 +53,7 @@ public sealed class AuthController(
         return CreatedAtAction(nameof(Me), CreateAuthResponse(user));
     }
 
+    [EnableRateLimiting("auth")]
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponseDto>> Login(
         LoginRequestDto request,
