@@ -90,7 +90,7 @@ See [desktop/README.md](desktop/README.md). GitHub Actions has successfully buil
 
 ## Known release gaps
 
-- The session-recording API still accepts client-submitted session timestamps and duration. Pet XP and rewards are calculated on the server from persisted sessions, but a fully tamper-resistant timer requires a server-owned start/pause/complete lifecycle.
+- Legacy session imports still accept client-submitted timestamps, but are explicitly marked unverified and cannot grant pet XP. The Pomodoro UI now uses server-owned start/pause/resume/complete/skip endpoints; the server computes active elapsed time and only server-verified completed focus sessions contribute to Mochi progress.
 - Library controller upload/download/metadata authorization tests and SQL Server-specific integration/migration tests are still required.
 - Browser E2E currently mocks the API. A full-stack browser suite against Docker and SQL Server is still required.
 - Password reset email delivery and reminder notification delivery are not implemented.
