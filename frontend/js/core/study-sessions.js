@@ -158,7 +158,9 @@ export function startServerTimedStudySession(session) {
       id: session.id,
       type,
       subject: session.subject,
-      taskId: session.taskId || null
+      taskId: session.taskId || null,
+      focusNotes: session.focusNotes || null,
+      distractionNotes: session.distractionNotes || null
     })
   });
 }
