@@ -74,7 +74,7 @@ async function initializeSettings(root, currentUser) {
         await syncPreferences();
         feedback.textContent = "Your profile is saved to your MELIO account.";
         feedback.dataset.state = "saved";
-        applyAppPreferences(root, currentUser);
+        applyAppPreferences(root, { ...currentUser, name });
       } catch (error) {
         console.error("MELIO could not sync profile preferences.", error);
         feedback.textContent = "Could not sync your profile. Please try again.";
