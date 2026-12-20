@@ -18,11 +18,10 @@ The .NET tests use EF Core InMemory. They do not replace SQL Server integration 
 
 ## Browser tests
 
-`tests/e2e/tasks.spec.js` uses real Chromium to verify:
-- Planner create, edit, deadline clearing, complete, and delete.
-- Account-scoped browser preference cache behavior.
+- `tests/e2e/tasks.spec.js` uses real Chromium to verify planner create/edit/deadline clearing/complete/delete, account-scoped preference cache behavior, and Pomodoro start/completion UI with API mocks.
+- `tests/e2e/fullstack.spec.js` runs Chromium against the real Docker Compose frontend, API, and SQL Server. It covers authenticated task CRUD and account isolation, Pomodoro start/pause/resume/skip, rejection of forged legacy session XP, and server-derived XP after a real elapsed focus session.
 
-The frontend is served by a local test web server. API calls in the planner workflow are mocked, so this verifies actual browser UI behavior but does not prove the full backend/database stack.
+The mocked suite provides fast UI feedback. The full-stack suite is the end-to-end evidence for real API/database integration; its verified focus test waits at least 60 seconds for the server timer.
 
 ## CI evidence
 
@@ -33,6 +32,10 @@ The frontend is served by a local test web server. API calls in the planner work
 - **Windows installer:** [Windows workflow run #12](https://github.com/milearno70/MELIO/actions/runs/50662230337) successfully built and uploaded the unsigned `MELIO-Windows-x64` installer artifact. A Windows installation/launch smoke test has not been performed.
 
 The latest source fixes are pushed to this branch and a fresh CI run is queued/in progress. Check the [MELIO GitHub Actions page](https://github.com/milearno70/MELIO/actions) for the current run; queued or in-progress jobs are not treated as passing.
+
+## CI evidence
+
+The previous full CI run #155 passed all four jobs before the server-timer lifecycle changes. A new CI run is required to confirm the latest backend migration, server timer, and full-stack suite.
 
 ## Manual/runtime checks not yet established
 

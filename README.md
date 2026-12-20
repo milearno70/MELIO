@@ -63,7 +63,7 @@ The Compose default uses SQL Server Developer edition for development and testin
 
 ## Frontend development
 
-Serve the `frontend` directory from a local static web server on `http://localhost:5500`. The default local API URL is `https://localhost:7259`; update `frontend/js/config.js` only if your ASP.NET Core HTTPS launch URL differs. The configured frontend origin must match one of the API's `Cors:AllowedOrigins` entries.
+Serve the `frontend` directory from a local static web server on `http://localhost:4173`. The default local API URL is `https://localhost:7259`; update `frontend/js/config.js` only if your ASP.NET Core HTTPS launch URL differs. The configured frontend origin must match one of the API's `Cors:AllowedOrigins` entries. Docker Compose serves the frontend and proxies the API on the same origin at `http://localhost:5500`.
 
 ## Windows desktop app
 
