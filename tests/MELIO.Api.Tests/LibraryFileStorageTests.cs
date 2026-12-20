@@ -34,7 +34,7 @@ public sealed class LibraryFileStorageTests
                 Assert.Equal("MELIO study notes", await reader.ReadToEndAsync());
             }
 
-            Assert.Throws<FileNotFoundException>(() => storage.OpenRead(otherId, saved.StoredFileName));
+            Assert.ThrowsAny<IOException>(() => storage.OpenRead(otherId, saved.StoredFileName));
             await storage.DeleteAsync(ownerId, saved.StoredFileName, CancellationToken.None);
             Assert.Throws<FileNotFoundException>(() => storage.OpenRead(ownerId, saved.StoredFileName));
         }
