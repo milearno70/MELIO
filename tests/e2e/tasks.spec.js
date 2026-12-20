@@ -137,3 +137,88 @@ test("browser preference cache is isolated by account id", async ({ page }) => {
   expect(values.firstName).toBe("First profile");
   expect(values.secondName).toBe("Mely");
 });
+
+test("Pomodoro uses server timestamps and verified completion in Chromium", async ({ page }) => {
+  const userId = "f8c3d82a-9a3e-4f9e-9a5e-5f6c5a8e2f11";
+  const startAt = "2026-12-20T12:00:00.000Z";
+  const completedAt = "2026-12-20T12:01:01.000Z";
+  const requests = [];
+  await page.clock.install({ time: new Date(startAt) });
+  await page.addInitScript(() => {
+    localStorage.setItem("melio:auth-token", "browser-test-token");
+    window.MELIO_API_BASE_URL = "https://localhost:7259";
+  });
+
+  await page.route("https://localhost:7259/api/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const corsHeaders = {
+      "access-control-allow-origin": "http://127.0.0.1:4173",
+      "access-control-allow-headers": "authorization,content-type,accept",
+      "access-control-allow-methods": "GET,POST,PATCH,DELETE,OPTIONS"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: corsHeaders });
+      return;
+    }
+    if (url.pathname === "/api/auth/me") {
+      await route.fulfill({
+        status: 200, contentType: "application/json", headers: corsHeaders,
+        body: JSON.stringify({ id: userId, name: "Browser Tester", email: "timer@example.test" })
+      });
+      return;
+    }
+    if (url.pathname === "/api/pet/state") {
+      await route.fulfill({ status: 204, headers: corsHeaders });
+      return;
+    }
+    if (url.pathname === "/api/tasks") {
+      await route.fulfill({ status: 200, contentType: "application/json", headers: corsHeaders, body: "[]" });
+      return;
+    }
+    if (url.pathname === "/api/study-sessions" && request.method() === "GET") {
+      await route.fulfill({ status: 200, contentType: "application/json", headers: corsHeaders, body: "[]" });
+      return;
+    }
+    if (url.pathname === "/api/study-sessions/start" && request.method() === "POST") {
+      const payload = request.postDataJSON();
+      requests.push({ path: url.pathname, payload });
+      await route.fulfill({
+        status: 201, contentType: "application/json", headers: corsHeaders,
+        body: JSON.stringify({
+          id: payload.id, type: payload.type, subject: payload.subject,
+          taskId: payload.taskId, startedAt: startAt, endedAt: startAt,
+          focusedSeconds: 0, completed: false, skipped: false
+        })
+      });
+      return;
+    }
+    if (url.pathname.endsWith("/complete") && request.method() === "POST") {
+      requests.push({ path: url.pathname });
+      await route.fulfill({
+        status: 200, contentType: "application/json", headers: corsHeaders,
+        body: JSON.stringify({
+          id: url.pathname.split("/")[3], type: "Focus", subject: "Programming",
+          startedAt: startAt, endedAt: completedAt, focusedSeconds: 61,
+          completed: true, skipped: false, taskId: null
+        })
+      });
+      return;
+    }
+    await route.fulfill({ status: 404, contentType: "application/json", headers: corsHeaders, body: JSON.stringify({ message: "Unexpected API request." }) });
+  });
+
+  await page.goto("/pomodoro.html");
+  await expect(page.getByRole("heading", { name: "Pomodoro", exact: true })).toBeVisible();
+  await page.locator('input[name="focus"]').fill("1");
+  await page.getByRole("button", { name: "Save rhythm" }).click();
+  await page.locator("[data-start]").click();
+  await expect.poll(() => requests.some((item) => item.path === "/api/study-sessions/start")).toBe(true);
+  await page.clock.fastForward(61_000);
+  await expect.poll(() => requests.some((item) => item.path.endsWith("/complete"))).toBe(true);
+  await expect(page.locator("[data-timer-status]")).toContainText("Focus session complete");
+  const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "[]"), `study-sessions:${userId}`);
+  expect(saved).toHaveLength(1);
+  expect(saved[0].syncState).toBe("synced");
+  expect(saved[0].focusedSeconds).toBe(61);
+});
