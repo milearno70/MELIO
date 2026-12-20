@@ -47,8 +47,8 @@ public sealed class PetStateControllerTests
         Assert.Equal(1, saved.RootElement.GetProperty("level").GetInt32());
         Assert.Equal(4, saved.RootElement.GetProperty("treats").GetInt32());
         Assert.Equal(2, saved.RootElement.GetProperty("awardedFocusSessionIds").GetArrayLength());
-        Assert.DoesNotContain(saved.RootElement.GetProperty("awardedFocusSessionIds").EnumerateArray(),
-            value => value.GetString() == "fake-session-id");
+        Assert.False(saved.RootElement.GetProperty("awardedFocusSessionIds").EnumerateArray()
+            .Any(value => value.GetString() == "fake-session-id"));
     }
 
     [Fact]
