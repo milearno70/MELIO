@@ -4,7 +4,7 @@
 
 ## Required engineering work
 
-1. **Make study-session rewards tamper-resistant.** Pet XP/level/reward arithmetic is server-side, but the current study-session creation endpoint accepts client-submitted timestamps and focused duration. Add server-owned start/pause/resume/complete records or signed completion proofs before treating focus rewards as anti-cheat.
+1. **Harden and integration-test the server timer lifecycle.** The Pomodoro UI now uses server-owned start/pause/resume/complete/skip endpoints and the API calculates credited duration. Add SQL Server integration tests for timer ownership, concurrent state transitions, abandoned active timers, and retry behavior. The system cannot prove user attention, only server-recorded elapsed time.
 2. **Expand Library controller coverage.** Tests now cover private file storage, file signatures, per-user paths, and deletion. Add controller/service tests for upload/download authorization, metadata, collections, reader annotations, and cross-user isolation.
 3. **Add SQL Server integration tests.** Current API tests use EF Core InMemory. Run migrations and ownership/CRUD scenarios against SQL Server.
 4. **Add full-stack browser E2E.** The new Playwright test uses a real Chromium browser but mocks API responses. Add a second suite that starts Docker Compose/SQL Server and exercises registration/login, tasks, Pomodoro, notes, Library files, pet progression, and Settings against the real API.
