@@ -100,7 +100,7 @@ async function initializeSettings(root, currentUser) {
         await syncPreferences();
         feedback.textContent = "Your notebook style is saved to your MELIO account.";
         feedback.dataset.state = "saved";
-        applyAppPreferences(root);
+        applyAppPreferences(root, currentUser);
       } catch (error) {
         console.error("MELIO could not sync appearance preferences.", error);
         feedback.textContent = "Could not sync your appearance settings.";
@@ -116,7 +116,7 @@ async function initializeSettings(root, currentUser) {
     appearanceForm.querySelector(`[name="theme"][value="${DEFAULT_APPEARANCE.theme}"]`).checked = true;
     appearanceForm.elements.namedItem("textSize").value = DEFAULT_APPEARANCE.textSize;
     appearanceForm.elements.namedItem("reduceMotion").checked = DEFAULT_APPEARANCE.reduceMotion;
-    const saved = saveAppearancePreferences(DEFAULT_APPEARANCE);
+    const saved = saveAppearancePreferences(DEFAULT_APPEARANCE, currentUser);
     const feedback = page.querySelector("[data-appearance-feedback]");
     if (saved) {
       try {
