@@ -198,22 +198,30 @@ public sealed class PetStateController(AppDbContext db) : ControllerBase
             session.FocusedSeconds >= 60);
 
         var count = await query.CountAsync(ct);
-        var ids = await query.OrderByDescending(session => session.EndedAt)
+        var idValues = await query.OrderByDescending(session => session.EndedAt)
             .Take(2000)
-            .Select(session => session.Id.ToString())
-            .ToArrayAsync(ct);
-        return (count, ids);
+            .Select(session => session.Id)
+            .ToListAsync(ct);
+        return (count, idValues.Select(id => id.ToString()).ToArray());
     }
 
     private static object BuildCanonicalState(JsonElement state, int completedFocusSessions, string[] sessionIds)
     {
         var claims = ReadRewardIds(state);
         var feedCount = ReadInteger(state, "feedCount");
+        var happiness = ReadInteger(state, "happiness");
+        claims.RemoveWhere(id => id switch
+        {
+            "focus-friend" => completedFocusSessions < 3,
+            "gentle-care" => feedCount < 3,
+            "happy-heart" => happiness < 90,
+            _ => true
+        });
         return new
         {
             name = state.GetProperty("name").GetString(),
             look = state.GetProperty("look"),
-            happiness = ReadInteger(state, "happiness"),
+            happiness,
             energy = ReadInteger(state, "energy"),
             xp = (int)((long)completedFocusSessions * 10 % 100),
             level = (int)Math.Min(999, (long)completedFocusSessions * 10 / 100 + 1),
