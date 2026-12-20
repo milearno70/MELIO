@@ -91,7 +91,7 @@ public sealed class TasksController(AppDbContext dbContext) : ControllerBase
             request.Description is not null ||
             request.Category is not null ||
             request.Priority is not null ||
-            request.DueDate.HasValue ||
+            request.DueDate is not null ||
             request.IsCompleted.HasValue;
         if (!hasUpdate ||
             (request.Title is not null && string.IsNullOrWhiteSpace(request.Title)) ||
