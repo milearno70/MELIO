@@ -778,7 +778,9 @@ async function initializePomodoro(root, currentUser) {
           id: createId(),
           mode: timer.mode,
           subject: settings.subject,
-          taskId: taskSelect.value || null
+          taskId: taskSelect.value || null,
+          focusNotes: focusNotesInput.value.trim(),
+          distractionNotes: distractionNotesInput.value.trim()
         };
         const started = await startServerTimedStudySession(session);
         timer.activeSession = {
