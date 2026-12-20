@@ -37,7 +37,7 @@ public sealed record UpdateTaskRequest
     [RegularExpression("^(low|medium|high)$")]
     public string? Priority { get; init; }
 
-    public DateOnly? DueDate { get; init; }
+    public string? DueDate { get; init; }
 
     public bool? IsCompleted { get; init; }
 }
