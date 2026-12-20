@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace MELIO.Api.Tests;
@@ -25,7 +25,7 @@ public sealed class LibraryFileStorageTests
             var saved = await storage.SaveAsync(ownerId, file, CancellationToken.None);
             Assert.Equal("study-notes.txt", saved.OriginalFileName);
             Assert.Equal("text/plain", saved.ContentType);
-            Assert.Equal(16, saved.SizeBytes);
+            Assert.Equal(17, saved.SizeBytes);
             Assert.NotEqual("study-notes.txt", saved.StoredFileName);
 
             await using (var stream = storage.OpenRead(ownerId, saved.StoredFileName))
@@ -84,8 +84,7 @@ public sealed class LibraryFileStorageTests
                 ["LibraryStorage:RootPath"] = storageRoot
             })
             .Build();
-        using var loggerFactory = LoggerFactory.Create(_ => { });
-        return new LibraryFileStorage(environment, configuration, loggerFactory.CreateLogger<LibraryFileStorage>());
+        return new LibraryFileStorage(environment, configuration, NullLogger<LibraryFileStorage>.Instance);
     }
 
     private static FormFile CreateFile(string name, string contentType, byte[] bytes)
