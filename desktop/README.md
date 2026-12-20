@@ -19,13 +19,13 @@ $env:MELIO_API_BASE_URL = "https://localhost:7259"
 npm run desktop:start
 ```
 
-The desktop host serves the bundled frontend at `http://localhost:5500`. Configure the API CORS allow-list to include that exact origin:
+The desktop host serves the bundled frontend at `http://127.0.0.1:5500`. Configure the API CORS allow-list to include that exact origin:
 
 ```powershell
-dotnet user-secrets set "Cors:AllowedOrigins:0" "http://localhost:5500"
+dotnet user-secrets set "Cors:AllowedOrigins:0" "http://127.0.0.1:5500"
 ```
 
-If the API uses another HTTPS address, set `MELIO_API_BASE_URL` before launching the desktop app. If port 5500 is already occupied, set `MELIO_DESKTOP_PORT` to another free port and add the matching `http://localhost:<port>` origin to the API CORS allow-list.
+If the API uses another HTTPS address, set `MELIO_API_BASE_URL` before launching the desktop app. If port 5500 is already occupied, set `MELIO_DESKTOP_PORT` to another free port and add the matching `http://127.0.0.1:<port>` origin to the API CORS allow-list.
 
 ## Build the Windows installer
 
