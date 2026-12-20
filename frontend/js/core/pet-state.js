@@ -78,8 +78,10 @@ export async function readPetState(currentUser) {
 export async function savePetState(currentUser, state) {
   const normalized = normalizePetState(state);
   if (!normalized) throw new TypeError("Cannot save an invalid pet state.");
-  await apiRequest("/api/pet/state", { method: "PUT", body: JSON.stringify(normalized) });
-  return true;
+  const saved = await apiRequest("/api/pet/state", { method: "PUT", body: JSON.stringify(normalized) });
+  const canonical = normalizePetState(saved);
+  if (!canonical) throw new Error("The server returned an invalid pet state.");
+  return canonical;
 }
 
 export async function awardFocusSessionXp(currentUser, sessionId) {
@@ -87,27 +89,11 @@ export async function awardFocusSessionXp(currentUser, sessionId) {
     throw new TypeError("A completed focus session requires an id.");
   }
 
-  const id = sessionId.trim();
   const state = await readPetState(currentUser);
   if (!state) return { status: "no-pet" };
-  if (state.awardedFocusSessionIds.includes(id)) {
-    return { status: "already-awarded", pet: state };
-  }
-
-  const totalXp = state.xp + FOCUS_SESSION_XP;
-  const level = Math.min(999, state.level + Math.floor(totalXp / 100));
-  const updatedState = {
-    ...state,
-    level,
-    xp: totalXp % 100,
-    awardedFocusSessionIds: [...state.awardedFocusSessionIds, id],
-    message: level > state.level
-      ? `${state.name} levelled up after your focus session!`
-      : `${state.name} is proud of your focus. +${FOCUS_SESSION_XP} XP.`
-  };
-
-  await savePetState(currentUser, updatedState);
-  return { status: "awarded", pet: updatedState };
+  return state.awardedFocusSessionIds.includes(sessionId.trim())
+    ? { status: "already-awarded", pet: state }
+    : { status: "pending", pet: state };
 }
 
 export async function hasDeferredPetAdoption(currentUser) {
